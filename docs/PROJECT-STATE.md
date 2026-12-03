@@ -1,6 +1,6 @@
 # Project state and refactor plan
 
-Last updated: 2026-12-03 08:35 CET (Europe/Warsaw)
+Last updated: 2026-12-03 09:10 CET (Europe/Warsaw)
 
 This document is the hand-off snapshot for the current work. It separates the
 Home Assistant integration from the experimental Z2M/HA bridge and records the
@@ -173,6 +173,8 @@ Read-only probing of the cloud API and the current target runtime:
   `422 Device not found`, so a virtual HA camera remains blocked.
 
 ### Next priorities
+
+Runtime review from 2026-12-03: [`RUNTIME-REVIEW-2026-12-03.md`](RUNTIME-REVIEW-2026-12-03.md).
 
 1. **Energy Center → HA** — implemented in 1.7.0: PV/grid/building/battery
    power, SOC/status, consumption/production today/total, grid export,

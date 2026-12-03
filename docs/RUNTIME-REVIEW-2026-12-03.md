@@ -1,0 +1,57 @@
+# Runtime review — 2026-12-03
+
+Scope: the target Home Assistant instance at Bursztynowa 7 and the
+`sinum_home_assistant` integration. This is an operational review, not a new
+release note.
+
+## Snapshot
+
+- Integration loaded; **324 Sinum entities**, **13 rooms**, **32 Lua modules**.
+- Bridge mapping: **107** entries; stream connected; last HA/Sinum events and
+  reconciliation visible in diagnostics.
+- Installed version before this review: **1.9.0**; GitHub latest release was
+  **1.8.0**, so the deployed code was ahead of source control.
+- At startup the bridge reported a transient high offline count while HA/MQTT
+  entities were still becoming available; the long-running state before the
+  restart was 8 offline mapped entities.
+- Energy Center entities were partially `unknown`/zero (PV, production, export)
+  while grid/building/battery values were present. This appears to be source
+  data availability, not an exception.
+- No camera can be added through the cloud API: the hub LAN only exposes a
+  non-ONVIF Hikvision device; the Frigate stream is not on that LAN. Local API
+  access remains unavailable.
+
+## Findings
+
+1. **Release hygiene (P0).** The 1.9.0 cover work was uncommitted while B7 was
+   already running it. The tree was cleaned by committing 1.9.0, running CI and
+   publishing the release.
+2. **Heat-pump 422s (P1).** Logs showed repeated
+   `target_temperature_indoor: Parameter exceeds maximum range` for module 34.
+   The bridge now clamps to the module-reported min/max and rate-limits the
+   warning to once per entity per five minutes; the underlying API value still
+   needs observation if it recurs.
+3. **Health reporting (P1).** `bridge_health` could say `ok` while `last_error`
+   was populated. Health now tracks `last_error_at`, clears reconcile/stream
+   errors after success and reports `degraded` for recent errors.
+4. **Blind state (P2).** Sinum→HA blind updates now prefer `current_position`
+   over the requested target position.
+5. **Tests (P2).** Added pure tests for temperature clamping, health error
+   windows and blind position selection. Full bridge integration tests remain
+   a gap.
+6. **Energy Center (P3).** Availability flags are handled by the API client;
+   remaining zero/unknown values need source-data validation before adding
+   dashboard examples.
+7. **Local API/cameras (P3).** Blocked by network access; documented in
+   `API-LOCAL.md` and `CAMERA.md`.
+
+## Recommended next work
+
+1. Add HA-level bridge tests (health, echo suppression, heat pump, momentary
+   gate, availability, reconnect).
+2. Add a config-entry reconfigure flow and make the options direction/exclusion
+   model explicit.
+3. Validate Energy Center values against a known source and add dashboard
+   examples only for confirmed fields.
+4. Keep local API and camera support as a documented roadmap until the hub LAN
+   or the owner's network access is available.

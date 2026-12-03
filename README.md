@@ -271,6 +271,7 @@ Więcej informacji technicznych i poradników znajduje się w katalogu `docs/`:
 - [Lokalne API Sinum — analiza i roadmapa](docs/API-LOCAL.md)
 - [Źródła i projekty pokrewne](docs/SOURCES.md)
 - [Test i ograniczenia kamer](docs/CAMERA.md)
+- [Przegląd runtime B7 — 2026-12-03](docs/RUNTIME-REVIEW-2026-12-03.md)
 
 ---
 
