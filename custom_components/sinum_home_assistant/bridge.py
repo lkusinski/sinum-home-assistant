@@ -27,6 +27,7 @@ from homeassistant.helpers.event import async_track_state_change_event
 from homeassistant.helpers.storage import Store
 
 from .api import SinumApiError, SinumHomeAssistantClient, SinumHomeAssistantError
+from .bridge_utils import clamp_heat_pump_target, error_is_recent
 from .const import (
     CONF_BRIDGE_ENABLED,
     CONF_BRIDGE_LABEL,
@@ -36,6 +37,7 @@ from .const import (
 )
 from .cover_utils import (
     BLIND_DEVICE_LUA,
+    blind_ha_position,
     gate_command,
     gate_position,
     ha_cover_desired,
@@ -456,6 +458,7 @@ class SinumBridge:
         self._light_echo_until: dict[str, float] = {}
         self._ac_echo_until: dict[str, float] = {}
         self._hp_echo_until: dict[str, float] = {}
+        self._hp_error_log: dict[str, float] = {}
         self._blind_echo_until: dict[str, float] = {}
         self._gate_echo_until: dict[str, float] = {}
         self._state_watchers: dict[str, list[tuple[str, dict[str, Any]]]] = {}
@@ -465,7 +468,9 @@ class SinumBridge:
             "last_sinum_event": None,
             "last_reconcile": None,
             "last_stream_connect": None,
+            "last_reconcile_success": None,
             "last_error": None,
+            "last_error_at": None,
             "stream_connected": False,
             "reconnects": 0,
         }
@@ -500,10 +505,10 @@ class SinumBridge:
         connected = bool(self._health.get("stream_connected"))
         if not started:
             state = "disabled"
-        elif connected:
-            state = "ok"
-        else:
+        elif not connected or error_is_recent(self._health.get("last_error_at")):
             state = "degraded"
+        else:
+            state = "ok"
         return {
             "state": state,
             "stream_connected": connected,
@@ -514,10 +519,14 @@ class SinumBridge:
             "last_ha_event": self._health.get("last_ha_event"),
             "last_sinum_event": self._health.get("last_sinum_event"),
             "last_reconcile": self._health.get("last_reconcile"),
+            "last_reconcile_success": self._health.get(
+                "last_reconcile_success"
+            ),
             "last_stream_connect": self._health.get(
                 "last_stream_connect"
             ),
             "last_error": self._health.get("last_error"),
+            "last_error_at": self._health.get("last_error_at"),
             "reconnects": self._health.get("reconnects", 0),
         }
 
@@ -800,11 +809,16 @@ class SinumBridge:
                         device_id, desired
                     )
                 except SinumHomeAssistantError as err:
-                    _LOGGER.warning(
-                        "Sinum bridge heat pump update failed for %s: %s",
-                        entity_id,
-                        err,
-                    )
+                    now = time.monotonic()
+                    if now - self._hp_error_log.get(entity_id, 0.0) >= 300:
+                        self._hp_error_log[entity_id] = now
+                        _LOGGER.warning(
+                            "Sinum bridge heat pump update failed for %s: %s",
+                            entity_id,
+                            err,
+                        )
+                else:
+                    self._hp_error_log.pop(entity_id, None)
                 return
             if variant == "ac_module":
                 desired = _ha_ac_values(state)
@@ -995,8 +1009,15 @@ class SinumBridge:
         if bool(module.get("enabled")) != bool(desired["enabled"]):
             patch["enabled"] = bool(desired["enabled"])
         if desired.get("temperature") is not None:
-            raw = int(round(float(desired["temperature"]) * 10))
-            if module.get("target_temperature_indoor") != raw:
+            raw = clamp_heat_pump_target(
+                float(desired["temperature"]) * 10,
+                module.get("target_temperature_minimum"),
+                module.get("target_temperature_maximum"),
+            )
+            if (
+                raw is not None
+                and module.get("target_temperature_indoor") != raw
+            ):
                 patch["target_temperature_indoor"] = raw
         if patch:
             await self.client.async_patch(
@@ -1350,7 +1371,15 @@ class SinumBridge:
                 raise
             except Exception as err:  # noqa: BLE001
                 self._health["last_error"] = f"reconcile: {err}"
+                self._health["last_error_at"] = self._now()
                 _LOGGER.warning("Sinum bridge reconcile failed: %s", err)
+            else:
+                self._health["last_reconcile_success"] = self._now()
+                if str(self._health.get("last_error") or "").startswith(
+                    "reconcile:"
+                ):
+                    self._health["last_error"] = None
+                    self._health["last_error_at"] = None
             try:
                 await asyncio.wait_for(
                     self._stop.wait(), timeout=RECONCILE_SECONDS
@@ -2054,11 +2083,11 @@ class SinumBridge:
     async def _async_apply_blind_to_ha(
         self, entity_id: str, current: dict[str, Any]
     ) -> None:
-        position = current.get("position")
+        position = blind_ha_position(current)
         if position is None:
             return
         await self._async_call_ha(
-            entity_id, "set_cover_position", {"position": int(position)}
+            entity_id, "set_cover_position", {"position": position}
         )
 
     async def _async_apply_gate_to_ha(
@@ -2125,6 +2154,7 @@ class SinumBridge:
                 raise
             except Exception as err:  # noqa: BLE001
                 self._health["last_error"] = f"stream: {err}"
+                self._health["last_error_at"] = self._now()
                 _LOGGER.warning("Sinum bridge event stream error: %s", err)
             finally:
                 self._health["stream_connected"] = False
@@ -2156,6 +2186,9 @@ class SinumBridge:
             self._ws = ws
             self._health["stream_connected"] = True
             self._health["last_stream_connect"] = self._now()
+            if str(self._health.get("last_error") or "").startswith("stream:"):
+                self._health["last_error"] = None
+                self._health["last_error_at"] = None
             await ws.send_str(
                 json.dumps(
                     [

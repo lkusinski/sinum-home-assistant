@@ -2,6 +2,20 @@
 
 All notable changes to this project will be documented in this file.
 
+## 1.9.1 — 2026-12-03
+
+- Clamp heat-pump target temperatures to the module's reported minimum and
+  maximum before PATCHing Sinum, preventing out-of-range 422 responses.
+- Rate-limit repeated heat-pump update warnings to one per entity per five
+  minutes and clear the limiter after a successful update.
+- Bridge health now tracks `last_error_at` and `last_reconcile_success`,
+  reports `degraded` for recent errors, and clears stale reconcile/stream
+  errors after a successful operation.
+- Fix blind-to-HA updates to use `current_position` when available instead of
+  the requested target position.
+- Add pure helper tests for temperature clamping, health error windows and
+  cover position selection.
+
 ## 1.9.0 — 2026-11-19
 
 - Add bidirectional **cover** support to the bridge. Roller blinds and shutters

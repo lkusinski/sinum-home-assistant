@@ -70,6 +70,15 @@ def test_sinum_blind_values_clamps_and_reads_tilt():
     }
 
 
+def test_blind_ha_position_prefers_current_then_target():
+    assert cover.blind_ha_position(
+        {"position": 80, "current_position": 42}
+    ) == 42
+    assert cover.blind_ha_position({"position": 80}) == 80
+    assert cover.blind_ha_position({"position": 130}) == 100
+    assert cover.blind_ha_position({}) is None
+
+
 def test_sinum_gate_values_and_position():
     assert cover.sinum_gate_values({"state": "open"}) == {"state": "open"}
     assert cover.sinum_gate_values({"state": "bogus"}) == {"state": "no_move"}

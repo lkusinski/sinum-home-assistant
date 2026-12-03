@@ -79,6 +79,16 @@ def sinum_blind_values(module: dict[str, Any]) -> dict[str, Any]:
     return values
 
 
+def blind_ha_position(values: dict[str, Any]) -> int | None:
+    """Return the best current position for a Home Assistant cover."""
+    raw = values.get("current_position")
+    if not isinstance(raw, (int, float)):
+        raw = values.get("position")
+    if not isinstance(raw, (int, float)):
+        return None
+    return max(0, min(100, int(round(float(raw)))))
+
+
 def sinum_gate_values(device: dict[str, Any]) -> dict[str, Any]:
     """Return normalized values from a Sinum virtual gate."""
     state = str(device.get("state") or "")
