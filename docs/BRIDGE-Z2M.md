@@ -8,6 +8,11 @@ Most jest **wbudowanym, asynchronicznym komponentem integracji** (`custom_compon
 
 ## Zasady działania i bezpieczeństwo
 
+> **LAB Bursztynowa:** most nie może zawierać urządzeń z Wiśniowej/Agrestowej.
+> Po cleanupie 2026-12-03 w mapowaniu zostało wyłącznie 9 lokalnych urządzeń
+> testowych; etykiety `sinum` z 33 realnych urządzeń zostały usunięte. Nie
+> dodawaj etykiet mostu do urządzeń produkcyjnych z innych lokalizacji.
+
 1. **Źródło odczytu**: Most subskrybuje wewnętrzną magistralę zdarzeń Home Assistant (`state_changed`). Nie ingeruje w konfigurację urządzeń Zigbee ani brokera MQTT.
 2. **Kierunek dwukierunkowy w czasie rzeczywistym**:
    - **HA → Sinum**: Zmiana stanu encji w Home Assistant natychmiast wysyła polecenie REST/PATCH do wirtualnego urządzenia w chmurze Sinum.

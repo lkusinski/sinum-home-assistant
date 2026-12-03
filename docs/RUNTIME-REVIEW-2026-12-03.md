@@ -49,6 +49,26 @@ release note.
 7. **Local API/cameras (P3).** Blocked by network access; documented in
    `API-LOCAL.md` and `CAMERA.md`.
 
+## LAB cleanup — real devices removed (2026-12-03)
+
+The LAB bridge had been created from real Zigbee2MQTT/remote-HA devices from
+Wiśniowa and Agrestowa. These are not LAB hardware and must not live in the
+Bursztynowa LAB rooms.
+
+- Removed **98** real mappings (91 MQTT, 2 remote-HA, 5 stale entries).
+- Removed the `sinum` label from **33** real devices; no MQTT/remote device has
+  a bridge label now.
+- Deleted **96** bridge-owned Sinum virtual devices plus the W9 AC/heat-pump
+  modules (33/34) and their parent devices.
+- Kept only **9 local LAB test mappings** (fake gate, lamp, temperature,
+  humidity, two blind/cover helpers).
+- Bridge health after cleanup: `ok`, **9 mappings**, **0 offline**, no error.
+- The real W9 heat pump is no longer mapped; the HA entity itself remains in B7
+  via `remote_homeassistant`, but it is disconnected from Sinum LAB.
+
+The mapping is backed up on the B7 HA host as
+`.storage/sinum_home_assistant.bridge.bak_lab_cleanup_*`.
+
 ## Recommended next work
 
 1. Add HA-level bridge tests (health, echo suppression, heat pump, momentary
