@@ -69,6 +69,29 @@ Bursztynowa LAB rooms.
 The mapping is backed up on the B7 HA host as
 `.storage/sinum_home_assistant.bridge.bak_lab_cleanup_*`.
 
+## Cross-site source links disabled (2026-12-03)
+
+For safety, the B7 source links to the other sites are now disabled, not
+deleted:
+
+- `remote_homeassistant` config entry disabled and its YAML block commented
+  out in `/config/configuration.yaml`.
+- `mqtt` config entry (broker `192.168.1.136`) disabled.
+- Direct ESPHome `Toshiba Estia R410A` config entry disabled.
+- Existing W9/Agrestowa entities remain in the registry only as unavailable;
+  they cannot be controlled.
+- The Generic Camera `camera.kamera_230_prod` remains available as a read-only
+  camera; it is not connected to Sinum LAB.
+
+Backups before disabling:
+
+- HA: `/config/backups/b7-before-crosssite-disable_20261203_124059.tar.gz`
+- local secure copy: `/home/dev/homeassistant-b7/backups/b7-before-crosssite-disable_20261203_124059.tar.gz`
+- YAML: `/config/configuration.yaml.bak_crosssite_20261203_124206`
+
+Re-enable only deliberately; the disabled entries still contain their stored
+credentials, so revoke/rotate tokens at the source if the disable is permanent.
+
 ## Recommended next work
 
 1. Add HA-level bridge tests (health, echo suppression, heat pump, momentary
