@@ -34,6 +34,14 @@ from .const import (
     DEFAULT_BRIDGE_LABEL,
     DOMAIN,
 )
+from .cover_utils import (
+    BLIND_DEVICE_LUA,
+    gate_command,
+    gate_position,
+    ha_cover_desired,
+    sinum_blind_values,
+    sinum_gate_values,
+)
 from .text import bridge_name, fix_mojibake
 
 _LOGGER = logging.getLogger(__name__)
@@ -448,6 +456,8 @@ class SinumBridge:
         self._light_echo_until: dict[str, float] = {}
         self._ac_echo_until: dict[str, float] = {}
         self._hp_echo_until: dict[str, float] = {}
+        self._blind_echo_until: dict[str, float] = {}
+        self._gate_echo_until: dict[str, float] = {}
         self._state_watchers: dict[str, list[tuple[str, dict[str, Any]]]] = {}
         self._health: dict[str, Any] = {
             "started_at": None,
@@ -682,7 +692,14 @@ class SinumBridge:
             variant = entry.get("variant")
             if variant == "momentary":
                 continue
-            if variant in ("relay", "light", "ac_module", "heat_pump"):
+            if variant in (
+                "relay",
+                "light",
+                "ac_module",
+                "heat_pump",
+                "blind",
+                "gate",
+            ):
                 self._ha_last[entity_id] = self._desired(
                     variant, entry, state
                 )
@@ -705,6 +722,10 @@ class SinumBridge:
             return _ha_ac_values(state)
         if variant == "heat_pump":
             return _ha_heat_pump_values(state)
+        if variant == "blind":
+            return ha_cover_desired(state)
+        if variant == "gate":
+            return {"state": str(state.state)}
         return _value_for(entry, state)
 
     async def _async_apply_ha_state(
@@ -728,6 +749,43 @@ class SinumBridge:
             variant = str(entry.get("variant"))
             device_id = int(entry["id"])
             if variant == "momentary":
+                return
+            if variant == "blind":
+                desired = ha_cover_desired(state)
+                if not desired or self._ha_last.get(entity_id) == desired:
+                    return
+                self._ha_last[entity_id] = desired
+                self._blind_echo_until[entity_id] = (
+                    time.monotonic() + RELAY_ECHO_SECONDS
+                )
+                try:
+                    await self._async_apply_blind_module(
+                        device_id, desired
+                    )
+                except SinumHomeAssistantError as err:
+                    _LOGGER.warning(
+                        "Sinum bridge blind update failed for %s: %s",
+                        entity_id,
+                        err,
+                    )
+                return
+            if variant == "gate":
+                command = gate_command(state)
+                desired = {"state": str(state.state)}
+                if not command or self._ha_last.get(entity_id) == desired:
+                    return
+                self._ha_last[entity_id] = desired
+                self._gate_echo_until[entity_id] = (
+                    time.monotonic() + RELAY_ECHO_SECONDS
+                )
+                try:
+                    await self._async_gate_command(device_id, command)
+                except SinumHomeAssistantError as err:
+                    _LOGGER.warning(
+                        "Sinum bridge gate command failed for %s: %s",
+                        entity_id,
+                        err,
+                    )
                 return
             if variant == "heat_pump":
                 desired = _ha_heat_pump_values(state)
@@ -887,6 +945,28 @@ class SinumBridge:
                 {"set_color": desired["color"]},
             )
 
+    async def _async_apply_blind_module(
+        self, module_id: int, desired: dict[str, Any]
+    ) -> None:
+        position = desired.get("position")
+        if position is None:
+            return
+        module = await self._async_get_module(module_id)
+        target = max(0, min(100, int(round(float(position)))))
+        if module.get("target_opening") == target:
+            return
+        await self.client.async_patch(
+            f"devices/custom-device-module/{module_id}",
+            {"target_opening": target},
+        )
+
+    async def _async_gate_command(
+        self, device_id: int, command: str
+    ) -> None:
+        await self.client.async_post(
+            f"devices/virtual/{device_id}/command/{command}", {}
+        )
+
     async def _async_apply_ac_module(
         self, module_id: int, desired: dict[str, Any]
     ) -> None:
@@ -955,12 +1035,41 @@ class SinumBridge:
                 continue
         return result
 
+    async def _async_get_virtual_device(
+        self, device_id: int
+    ) -> dict[str, Any]:
+        data = await self.client.async_get(
+            f"devices/virtual/{device_id}"
+        )
+        value = data.get("data", {}) if isinstance(data, dict) else {}
+        return value if isinstance(value, dict) else {}
+
     async def _async_get_module(self, module_id: int) -> dict[str, Any]:
         data = await self.client.async_get(
             f"devices/custom-device-module/{module_id}"
         )
         value = data.get("data", {}) if isinstance(data, dict) else {}
         return value if isinstance(value, dict) else {}
+
+    async def _async_find_blind_module(
+        self, parent_device_id: int
+    ) -> int | None:
+        for _ in range(10):
+            device = await self._async_get_virtual_device(parent_device_id)
+            associations = device.get("associations") or {}
+            modules = associations.get("module_devices") or []
+            for item in modules:
+                if item.get("class") != "custom_device_module":
+                    continue
+                try:
+                    module_id = int(item["id"])
+                except (KeyError, TypeError, ValueError):
+                    continue
+                module = await self._async_get_module(module_id)
+                if module.get("type") == "blind_controller":
+                    return module_id
+            await asyncio.sleep(0.5)
+        return None
 
     async def _async_set_sensor_text(
         self, device_id: int, element: str, text: str
@@ -1454,19 +1563,46 @@ class SinumBridge:
                     self._sinum_last[entity_id] = current
                     self._mark_recent(entity_id, current)
                     await self._async_apply_light_to_ha(entity_id, current)
+                elif variant == "gate":
+                    current = sinum_gate_values(device)
+                    if time.monotonic() < self._gate_echo_until.get(
+                        entity_id, 0.0
+                    ):
+                        self._sinum_last[entity_id] = current
+                        continue
+                    if entity_id not in self._sinum_last:
+                        self._sinum_last[entity_id] = current
+                        continue
+                    if self._sinum_last.get(entity_id) == current:
+                        continue
+                    self._sinum_last[entity_id] = current
+                    self._mark_recent(entity_id, current)
+                    await self._async_apply_gate_to_ha(entity_id, current)
         for entity_id, entry in list(self._mapping.items()):
             variant = entry.get("variant")
-            if variant not in ("ac_module", "heat_pump"):
+            if variant not in ("ac_module", "heat_pump", "blind"):
                 continue
             module = await self._async_get_module(int(entry["id"]))
             if variant == "ac_module":
                 current = _sinum_ac_values(module)
-            else:
+            elif variant == "heat_pump":
                 current = _sinum_heat_pump_values(module)
+            else:
+                current = sinum_blind_values(module)
             if entity_id not in self._sinum_last:
                 self._sinum_last[entity_id] = current
                 continue
             if self._sinum_last.get(entity_id) == current:
+                continue
+            if variant == "blind":
+                if time.monotonic() < self._blind_echo_until.get(
+                    entity_id, 0.0
+                ):
+                    self._sinum_last[entity_id] = current
+                    continue
+                self._sinum_last[entity_id] = current
+                self._mark_recent(entity_id, current)
+                await self._async_apply_blind_to_ha(entity_id, current)
                 continue
             self._sinum_last[entity_id] = current
             self._mark_recent(entity_id, current)
@@ -1492,6 +1628,12 @@ class SinumBridge:
             "integration_model": "Sinum Z2M bridge",
             "integration_version": "1.0",
         }
+        if variant == "blind":
+            # The blind itself is a custom-device module; the parent custom
+            # device must use the generic variant.
+            payload["variant"] = "generic"
+            payload["lua"] = BLIND_DEVICE_LUA
+            return _with_availability_lua(payload)
         if variant == "light":
             values = _ha_light_values(state)
             element_uuid = str(uuid.uuid4())
@@ -1679,12 +1821,20 @@ class SinumBridge:
             for device_id, device in devices.items()
             if selected_labels.intersection(device.labels or [])
         }
-        if not mapped_devices:
+        labeled_entities = {
+            entity.entity_id
+            for entity in entities
+            if selected_labels.intersection(entity.labels or [])
+        }
+        if not mapped_devices and not labeled_entities:
             return
         mapping = dict(self._mapping)
         created = 0
         for entity in entities:
-            if entity.device_id not in mapped_devices:
+            if (
+                entity.device_id not in mapped_devices
+                and entity.entity_id not in labeled_entities
+            ):
                 continue
             eid = entity.entity_id
             if (
@@ -1716,6 +1866,8 @@ class SinumBridge:
                 variant, field = "light", "state"
             elif domain == "switch":
                 variant, field = "relay", "state"
+            elif domain == "cover":
+                variant, field = "blind", "position"
             elif domain == "binary_sensor" and device_class in (
                 "door",
                 "window",
@@ -1758,14 +1910,18 @@ class SinumBridge:
                     variant, field = "analog_input", "value"
             if not variant:
                 continue
-            device = devices[entity.device_id]
-            devname = str(
-                device.name_by_user or device.name or "Z2M"
-            ).strip()
             orig = str(
                 entity.original_name or eid.split(".", 1)[1]
             ).strip()
-            name = ("HA " + devname + " " + orig).strip()[:64].rstrip()
+            device = devices.get(entity.device_id)
+            if device is not None:
+                devname = str(
+                    device.name_by_user or device.name or "Z2M"
+                ).strip()
+                name = ("HA " + devname + " " + orig).strip()
+            else:
+                name = ("HA " + (orig or eid.split(".", 1)[1])).strip()
+            name = name[:64].rstrip()
             payload = self._create_payload(
                 variant, field, name, state, scale, unit
             )
@@ -1799,14 +1955,30 @@ class SinumBridge:
                         self.options.room_id,
                         err,
                     )
-            mapping[eid] = {
-                "id": device_id,
-                "variant": variant,
-                "field": field,
-                "scale": scale,
-                "unit": unit or "",
-                "name": name,
-            }
+            if variant == "blind":
+                module_id = await self._async_find_blind_module(device_id)
+                if module_id is None:
+                    _LOGGER.warning(
+                        "Sinum bridge created no blind module for %s", eid
+                    )
+                    continue
+                mapping[eid] = {
+                    "id": module_id,
+                    "class": "custom_device_module",
+                    "variant": "blind",
+                    "field": "position",
+                    "name": name,
+                    "parent_device_id": device_id,
+                }
+            else:
+                mapping[eid] = {
+                    "id": device_id,
+                    "variant": variant,
+                    "field": field,
+                    "scale": scale,
+                    "unit": unit or "",
+                    "name": name,
+                }
             if variant == "light":
                 mapping[eid]["element"] = "light"
             await self._store.async_save({"mapping": mapping})
@@ -1878,6 +2050,26 @@ class SinumBridge:
         else:
             service = "turn_off"
         await self._async_call_ha(entity_id, service, data)
+
+    async def _async_apply_blind_to_ha(
+        self, entity_id: str, current: dict[str, Any]
+    ) -> None:
+        position = current.get("position")
+        if position is None:
+            return
+        await self._async_call_ha(
+            entity_id, "set_cover_position", {"position": int(position)}
+        )
+
+    async def _async_apply_gate_to_ha(
+        self, entity_id: str, current: dict[str, Any]
+    ) -> None:
+        position = gate_position(str(current.get("state") or ""))
+        if position is None:
+            return
+        await self._async_call_ha(
+            entity_id, "set_cover_position", {"position": position}
+        )
 
     async def _async_apply_ac_to_ha(
         self, entity_id: str, current: dict[str, Any]
@@ -2065,6 +2257,17 @@ class SinumBridge:
                 ),
                 None,
             )
+            if entry is None:
+                entry = next(
+                    (
+                        item
+                        for item in self._mapping.values()
+                        if item.get("class") == "custom_device_module"
+                        and int(item.get("parent_device_id", 0) or 0)
+                        == device_id
+                    ),
+                    None,
+                )
             if entry is not None:
                 entity_id = next(
                     (
@@ -2075,14 +2278,27 @@ class SinumBridge:
                     None,
                 )
                 if entity_id is not None:
+                    module_id = int(entry["id"])
                     if entry.get("variant") == "ac_module":
                         await self._async_handle_ac_event(
-                            device_id, entity_id
+                            module_id, entity_id
                         )
                     elif entry.get("variant") == "heat_pump":
                         await self._async_handle_heat_pump_event(
-                            device_id, entity_id
+                            module_id, entity_id
                         )
+                    elif entry.get("variant") == "blind":
+                        await self._async_handle_blind_event(
+                            module_id, entity_id
+                        )
+                return
+            found = self._by_id.get(device_id)
+            if found is not None:
+                entity_id, gate_entry = found
+                if gate_entry.get("variant") == "gate":
+                    await self._async_handle_gate_event(
+                        device_id, entity_id
+                    )
             return
         if event_type == "custom_device_element_stateless_event":
             found = self._by_id.get(device_id)
@@ -2209,3 +2425,43 @@ class SinumBridge:
         self._mark_recent(entity_id, current)
         self._sinum_last[entity_id] = current
         await self._async_apply_ac_to_ha(entity_id, current)
+
+    async def _async_handle_blind_event(
+        self, module_id: int, entity_id: str
+    ) -> None:
+        try:
+            module = await self._async_get_module(module_id)
+        except SinumHomeAssistantError as err:
+            _LOGGER.warning(
+                "Sinum bridge blind event fetch failed: %s", err
+            )
+            return
+        current = sinum_blind_values(module)
+        if time.monotonic() < self._blind_echo_until.get(entity_id, 0.0):
+            self._sinum_last[entity_id] = current
+            return
+        if self._sinum_last.get(entity_id) == current:
+            return
+        self._mark_recent(entity_id, current)
+        self._sinum_last[entity_id] = current
+        await self._async_apply_blind_to_ha(entity_id, current)
+
+    async def _async_handle_gate_event(
+        self, device_id: int, entity_id: str
+    ) -> None:
+        try:
+            device = await self._async_get_virtual_device(device_id)
+        except SinumHomeAssistantError as err:
+            _LOGGER.warning(
+                "Sinum bridge gate event fetch failed: %s", err
+            )
+            return
+        current = sinum_gate_values(device)
+        if time.monotonic() < self._gate_echo_until.get(entity_id, 0.0):
+            self._sinum_last[entity_id] = current
+            return
+        if self._sinum_last.get(entity_id) == current:
+            return
+        self._mark_recent(entity_id, current)
+        self._sinum_last[entity_id] = current
+        await self._async_apply_gate_to_ha(entity_id, current)

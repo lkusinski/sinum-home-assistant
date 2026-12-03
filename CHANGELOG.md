@@ -2,6 +2,24 @@
 
 All notable changes to this project will be documented in this file.
 
+## 1.9.0 — 2026-11-19
+
+- Add bidirectional **cover** support to the bridge. Roller blinds and shutters
+  use a Sinum `blind_controller` Lua module (0–100%): HA writes
+  `target_opening` and the device Lua mirrors it to `current_opening` and
+  `status=online`; Sinum slider changes are pushed back to HA.
+- Auto-create a blind custom device for `cover` entities selected by a device
+  or entity label (`sinumbridge`, legacy `sinum` acceptance).
+- Add explicit mapping for native Sinum `gate` devices (`garage_gate`,
+  `sliding_gate`): HA open/close translates to `full_open`/`close`, and Sinum
+  gate state updates the HA cover position. Tested with a virtual gate, relay
+  and contact sensor.
+- Add pure `cover_utils` helpers and unit tests (position normalization, gate
+  commands/state, blind Lua snippet).
+- Re-test Sinum cameras through the cloud: ONVIF discovery works, but the
+  target Frigate stream is not visible/ONVIF and generic video parents are
+  still rejected (`422 Device not found`). Documentation updated.
+
 ## 1.8.0 — 2026-11-19
 
 - Add a diagnostic **Bridge health** sensor (`ok`/`degraded`/`disabled`) with

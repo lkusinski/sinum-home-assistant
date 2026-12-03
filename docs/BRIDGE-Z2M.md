@@ -23,7 +23,7 @@ Most jest **wbudowanym, asynchronicznym komponentem integracji** (`custom_compon
 Wybór urządzeń i encji do mostu odbywa się deklaratywnie w Home Assistant:
 
 1. Oznacz wybrane urządzenie lub encję etykietą **`sinumbridge`** (domyślna etykieta, z możliwością zmiany w opcjach integracji; etykieta legacy `sinum` jest również akceptowana).
-2. Mapper odczytuje rejestr urządzeń i encji HA, filtruje encje wyłączone lub ukryte, a następnie automatycznie tworzy lub aktualizuje wirtualne urządzenia w chmurze Sinum.
+2. Mapper odczytuje rejestr urządzeń i encji HA, filtruje encje wyłączone lub ukryte, a następnie automatycznie tworzy lub aktualizuje wirtualne urządzenia w chmurze Sinum. Etykieta może być przypięta do urządzenia (mapowane są wszystkie jego encje) albo bezpośrednio do encji (mapowana jest tylko ta encja).
 3. Mapowanie jest utrwalane w magazynie Home Assistant (`.storage/sinum_home_assistant.bridge`), z możliwością jednorazowego importu z pliku `mapping.json`.
 
 ---
@@ -35,12 +35,57 @@ Wybór urządzeń i encji do mostu odbywa się deklaratywnie w Home Assistant:
 | **Oświetlenie (`light`)** | `generic` | `color_picker` | Włącz/Wyłącz, jasność (0–100%), kolor RGB (HEX), temperatura barwowa (Kelvin). Sinum używa trybu `temperature`, a HA `color_temp`; most dokonuje automatycznej normalizacji. |
 | **Kontaktrony / czujniki otwarcia** | `two_state_input_sensor` | `text` | Wyświetla `Otwarte` lub `Zamknięte`. Obsługuje odwrócenie logiki (`invert: true`). |
 | **Bramy wjazdowe i garażowe** | `momentary` (custom) | `button` + `text` | Natywny przycisk `pulse_button` w Sinum wywołuje akcję HA (`script.*`, `input_button.*`, `cover.*`) — nigdy bezpośrednio przekaźnika. Tekst `contact_state` pokazuje kontaktron/pozycję (`Otwarta`/`Zamknięta`), a watchdog 3 s wymusza `off`, jeśli impuls nie został zwolniony. |
+| **Rolety i żaluzje (`cover`)** | `custom_device` + moduł `blind_controller` | Modułowy suwak 0–100% | Automatycznie tworzone urządzenie niestandardowe z modułem Lua `blind_controller`; most zapisuje `target_opening`, a Lua lustrzy go do `current_opening` i statusu `online`. |
+| **Brama garażowa / wjazdowa (`cover`)** | natywny `gate` (`garage_gate`, `sliding_gate`) | Natywny widget bramy | Mapowanie ręczne: `full_open`, `close`, `stop`; stan z kontaktronu (`close_status_sensor`), impuls na przekaźniku (`full_open_close_output`). Dwukierunkowa synchronizacja z encją `cover` w HA. |
 | **Temperatura** | `temperature_sensor` | `text` (tekst-default) | Wartość rejestrowana w formacie Sinum (×10) oraz formatowany ciąg tekstowy (np. `21.4 °C`). |
 | **Wilgotność** | `humidity_sensor` | `text` (tekst-default) | Wartość w formacie Sinum (×10) oraz ciąg tekstowy (np. `52.0 %`). |
 | **Wielkości analogowe (ciśnienie, napięcie itp.)** | `analog_input` | Wartość wariantu | Dowolna wartość numeryczna z przypisaną jednostką (`unit`). |
 | **Pomiary energii i mocy** | `energy_meter` | Wartość wariantu | Pobór mocy (W) oraz zużycie energii (kWh). |
 | **Poziom baterii** | `battery` | Wartość wariantu | Stan naładowania (0–100%). |
 | **Klimatyzator (`climate`)** | `custom_device_module` | `variant: ac_module` | Tryby pracy (auto, chłodzenie, ogrzewanie, wentylacja, osuszanie), nastawa temperatury zadanej i odczyt temperatury pomieszczenia. |
+
+### Rolety, żaluzje i bramy natywne
+
+**Rolety/żaluzje** są reprezentowane jako moduł `blind_controller` w urządzeniu
+niestandardowym. Most nie potrzebuje wtedy żadnych powiązań sprzętowych: zapisuje
+`target_opening` (0–100%), a kod Lua urządzenia natychmiast ustawia
+`current_opening` i `status=online`, więc Sinum pokazuje rzeczywistą pozycję.
+Dla encji `cover` z etykietą (`sinumbridge` lub legacy `sinum`) most tworzy
+takie urządzenie automatycznie — również wtedy, gdy etykieta jest przypięta do
+samej encji, a nie do urządzenia (np. helper/template cover).
+
+Przykład wpisu mapowania ręcznego:
+
+```json
+"cover.example_blind": {
+  "id": 36,
+  "class": "custom_device_module",
+  "variant": "blind",
+  "field": "position",
+  "name": "HA · Example Blind",
+  "parent_device_id": 169
+}
+```
+
+**Brama garażowa** może korzystać z natywnego wariantu `gate`. Wpis mapowania
+wskazuje identyfikator urządzenia wirtualnego, a nie modułu:
+
+```json
+"cover.example_garage": {
+  "id": 166,
+  "class": "virtual",
+  "variant": "gate",
+  "field": "state",
+  "name": "HA · Example Garage"
+}
+```
+
+Most tłumaczy stan `open`/`opening` na `full_open`, a `closed`/`closing` na
+`close`. W drugą stronę `open`/`opening` ustawia pozycję 100%, a
+`closed`/`closing` — 0%. Brama natywna wymaga skonfigurowanych powiązań w
+Sinum (`full_open_close_output` i opcjonalny `close_status_sensor`). Do
+pełnego zamknięcia pętli warto zmapować także kontaktron HA na
+`two_state_input_sensor` (jak w przykładzie LAB).
 
 ### Wariant `momentary` (bramy i ogrodzenia)
 
@@ -118,7 +163,8 @@ Tradycyjne odpytywanie chmury (polling) zostało zachowane wyłącznie jako proc
 
 ## Znane ograniczenia techniczne
 
-- **Brak wirtualnego wariantu dla rolet**: Chmurowe API Sinum nie udostępnia typu `cover` dla urządzeń wirtualnych.
+- **Natywna brama wymaga powiązań**: wirtualny `gate` przyjmuje komendy tylko po skonfigurowaniu `full_open_close_output`; bez kontaktronu stan jest przybliżony (`opening`/`no_move`).
+- **Rolety jako moduł, nie natywny typ `cover`**: API chmury nadal nie ma wirtualnego typu `cover`; używamy modułu `blind_controller` w urządzeniu niestandardowym.
 - **Kamery RTSP / NVR**: Chmura Sinum odrzuca rejestrację strumieni kamer bez fizycznego rejestratora sprzętowego TECH (`422 NvrDeviceNotFound`).
 - **Status custom sensorów**: Wirtualne czujniki w interfejsie Sinum raportują status `unknown`, pomimo że przekazywane wartości i elementy UI działają poprawnie.
 - **Relay zarządzany przez termostat**: Przekaźnik przypisany do termostatu wirtualnego nie generuje własnych punktów statystycznych relay w chmurze.

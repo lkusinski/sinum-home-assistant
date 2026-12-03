@@ -1,6 +1,6 @@
 # Project state and refactor plan
 
-Last updated: 2026-11-17 22:55 CET (Europe/Warsaw)
+Last updated: 2026-11-19 23:25 CET (Europe/Warsaw)
 
 This document is the hand-off snapshot for the current work. It separates the
 Home Assistant integration from the experimental Z2M/HA bridge and records the
@@ -11,7 +11,7 @@ planned refactor. No credentials belong in this file.
 ### Home Assistant integration
 
 - Domain: `sinum_home_assistant`
-- Manifest version: `1.3.1`
+- Manifest version: `1.9.0`
 - Source: `custom_components/sinum_home_assistant/`
 - Direction: **Sinum → Home Assistant** (cloud polling, one coordinator).
 - Main building blocks:
@@ -25,6 +25,8 @@ planned refactor. No credentials belong in this file.
   - `entity.py` — device hierarchy, area assignment, cleanup.
   - `bridge.py` — native async bridge: mapper, HA event bus, Sinum REST and
     STOMP/SockJS stream, echo suppression, reconciliation.
+  - `cover_utils.py` — pure cover helpers: HA position normalization, Sinum
+    blind/gate values, gate commands and the blind-controller Lua snippet.
 - Direction: **Sinum → Home Assistant** (polling) and optional bidirectional
   **HA/Z2M ↔ Sinum** bridge.
 
@@ -159,6 +161,16 @@ Read-only probing of the cloud API and the current target runtime:
 - **Bridge:** the target mapping has ~100 entries across `momentary`, `relay`,
   `light`, `ac_module`, `heat_pump`, sensors and binary sensors. The AC and
   heat-pump bridges are live and tested.
+- **Covers (2026-11-19):** HA `cover` entities are supported. Roller blinds
+  use a `blind_controller` Lua module (0–100%, `target_opening` mirrored to
+  `current_opening`). Native Sinum `gate` devices (`garage_gate`,
+  `sliding_gate`) can be mapped manually with `full_open`/`close`/`stop` and a
+  contact sensor. Both directions were tested live on the LAB bench, including
+  auto-creation for entity/device labels and an end-to-end virtual garage gate.
+- **Cameras (2026-11-19):** ONVIF discovery through the cloud proxy works and
+  found 29 hub-LAN devices, but the target Frigate camera is not visible or
+  ONVIF. `POST parent-devices/video` with `type: generic` still returns
+  `422 Device not found`, so a virtual HA camera remains blocked.
 
 ### Next priorities
 
@@ -170,8 +182,9 @@ Read-only probing of the cloud API and the current target runtime:
    devices and last events is implemented in 1.8.0. Still to add: automated
    echo/momentary/heat-pump tests and a long-run reconnect test.
 3. **Sinum automations/scenes** — expose run/enable and scene activation.
-4. **Module controls** — valve/radiator/blind/car charger/DHW/inverter/button;
-   AC preset/swing; heat-pump mode/DHW/current temperature.
+4. **Module controls** — covers/blinds are implemented in 1.9.0 (blind
+   module and native gate). Remaining: valve/radiator/car charger/DHW/inverter/
+   button; AC preset/swing; heat-pump mode/DHW/current temperature.
 5. **Custom-device update status** — read-only update entities/sensors; never
    auto-update.
 6. **Configuration and UX** — direction, exclusions, per-entity overrides,
@@ -180,7 +193,9 @@ Read-only probing of the cloud API and the current target runtime:
    load predictable.
 
 Still blocked or out of scope: local LAN API (no route), Sinum dashboard
-widgets (API limitations), camera/NVR in Sinum (cloud limitation).
+widgets (API limitations), camera/NVR in Sinum (cloud limitation), and
+auto-creating a native Sinum gate (requires relay/contact associations; use a
+blind module automatically or map an existing gate manually).
 
 ## Refactor phases
 

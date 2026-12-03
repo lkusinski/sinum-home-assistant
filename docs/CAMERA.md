@@ -47,12 +47,35 @@ generic RTSP/ONVIF camera endpoint:
 - `type: "generic"` and `type: "video_server"` return `422 NvrDeviceNotFound`
   (`id 13293`) even with a valid RTSP URL and reachable host.
 - The official Sinum documentation requires the camera and the central unit to
-  be in the same subnet and to support ONVIF; the test hub has no camera on its
-  LAN and reports `video` capability only.
+  be in the same subnet and to support ONVIF. The test hub LAN contains a
+  Hikvision device, but it is not reachable as an ONVIF camera (see the re-test
+  below); the target Frigate stream is not on that LAN at all.
 
 A P6S NVR is not present in this environment, so the cloud path cannot create
 a Frigate camera. The local UI/API is the supported route for a normal RTSP or
 ONVIF camera, but it is unreachable from the current test networks.
+
+## Re-test — 2026-11-19
+
+The cloud proxy now exposes the ONVIF discovery and probe helpers, so the video
+path was checked again without changing the hub configuration.
+
+| Check | Result |
+|---|---|
+| `GET /proxy/devices/video` | `{"data":[]}` |
+| `GET /proxy/parent-devices/video` | `{"data":[]}` |
+| `GET /proxy/devices/video/onvif/discover` | 29 devices in the hub LAN |
+| Target camera `192.168.1.104` (Frigate) in discovery | No |
+| Hikvision device `192.168.1.68` in discovery | Present, `is_onvif: false` |
+| `POST /proxy/devices/video/onvif/probe` on `192.168.1.68` | `camera is not available ... or it does not support ONVIF` |
+| `POST /proxy/parent-devices/video` with `type: generic` and the Frigate RTSP URL | `422` — `{"message":{"id":13293,"text":"Device not found"}}` |
+
+The hub can see many LAN devices, but the target Frigate/go2rtc stream is not an
+ONVIF camera and is not present in the discovery result. The generic video
+parent endpoint is still rejected by the cloud, so there is no change to the
+conclusion: a virtual camera from Home Assistant cannot be added through this
+cloud API. The practical path remains a real ONVIF camera on the hub LAN (with
+credentials) or a supported P6S-compatible NVR.
 
 ## Conclusion
 

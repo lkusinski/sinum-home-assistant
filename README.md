@@ -41,7 +41,7 @@ Integracja komunikuje się bezpośrednio z chmurą Sinum Cloud API, automatyczni
   - Przekaźniki przypisane do stref termostatów są bezpiecznie wystawiane jako sensory dwustanowe (`binary_sensor`) i atrybuty diagnostyczne (`relay_ids`, `relay_states`, `relay_last_changes`), chroniąc instalację przed konfliktami ze sterownikiem Sinum.
 - **Monitoring aktualizacji firmware (`update`)**: Encje aktualizacji dla centrali, sterowników, transceiverów i modułów rozszerzeń (wykrywa również wersje dostępne w chmurze, niewidoczne jeszcze w aplikacji mobilnej).
 - **Harmonogramy termiczne**: Odczyt aktualnej nastawy z aktywnego harmonogramu, stan aktywności oraz temperatura zapasowa w atrybutach.
-- **Wbudowany most dwukierunkowy (`SinumBridge`)**: Działa wewnątrz integracji na pętli zdarzeń Home Assistant. Umożliwia wystawienie żarówek (włącz/wyłącz, jasność, RGB, barwa biała Kelvin), kontaktronów, bram, czujników temp/wilgotności oraz klimatyzacji AC do aplikacji Sinum.
+- **Wbudowany most dwukierunkowy (`SinumBridge`)**: Działa wewnątrz integracji na pętli zdarzeń Home Assistant. Umożliwia wystawienie żarówek (włącz/wyłącz, jasność, RGB, barwa biała Kelvin), rolet/żaluzji (0–100%), kontaktronów, bram (natywny `gate` lub impuls), czujników temp/wilgotności oraz klimatyzacji AC do aplikacji Sinum.
 - **Komunikacja push w czasie rzeczywistym**: Most wykorzystuje strumień WebSocket STOMP/SockJS w chmurze Sinum — zmiany z aplikacji Sinum trafiają do Home Assistant w ułamku sekundy (< 1 s).
 - **Bezpieczne uwierzytelnianie**: Hasło do konta Sinum jest używane wyłącznie jednorazowo podczas konfiguracji do pobrania tokenów. W konfiguracji zapisywany jest wyłącznie `refresh_token`, a tokeny dostępowe odnawiają się automatycznie w pamięci.
 
@@ -78,8 +78,9 @@ Poniższa macierz przedstawia rzeczywisty, rzetelny stan wdrożenia — bez kolo
 | **Wszystkie 11 kontrolek UI Sinum** | 🧪 LAB Bench | Wirtualna centrala / LAB | `text`, `switcher`, `progress_bar`, `slider`, `button`, `combo_box`, `device_selector`, `schedule_selector`, `time_picker`, `date_picker`, `color_picker`. |
 | **Statystyki InfluxDB dla custom devices** | 🧪 LAB Bench | Wirtualna centrala / LAB | Wstrzykiwanie kodu Lua `statistics:addPoint` generuje punkty pomiarowe dla wykresów w Sinum. |
 | **Komunikacja lokalna (LAN)** | ℹ️ Nie testowano | Poza zakresem wdrożenia | Home Assistant i centrala Sinum pracują w niezależnych podsieciach/lokalizacjach. Integracja została zaprojektowana i zweryfikowana pod kątem bezpośredniej komunikacji z oficjalną chmurą Sinum Cloud API, co umożliwia stabilną pracę także w konfiguracjach zdalnych (poza wspólnym LAN). |
-| **Kamery RTSP / NVR w Sinum** | ❌ Nieobsługiwane | Ograniczenie chmury Sinum | API chmury Sinum zwraca błąd `422 NvrDeviceNotFound` przy próbie dodania wirtualnego strumienia RTSP. |
-| **Rolety i żaluzje (Cover) z HA w Sinum** | ❌ Brak typu | Ograniczenie wirtualnych urządzeń | Sinum nie posiada wariantu wirtualnego urządzenia dla rolet. Integrator rolet działa tylko ze sprzętem TECH. |
+| **Kamery RTSP / NVR w Sinum** | ❌ Nieobsługiwane | Ograniczenie chmury Sinum | Re-test 2026-11-19: `onvif/discover` działa (29 urządzeń w LAN centrali), ale docelowa kamera Frigate (`192.168.1.104`) nie jest widoczna/ONVIF, a `POST parent-devices/video` dla `type: generic` nadal zwraca `422 Device not found`. |
+| **Rolety i żaluzje (Cover) z HA w Sinum** | ✅ LAB Bench | Moduł Lua `blind_controller` | Encja `cover` → moduł `blind_controller` (0–100%), z lustrem `target_opening` → `current_opening` w Lua. Most tworzy urządzenie niestandardowe automatycznie dla encji/urządzeń z etykietą (`sinumbridge`/`sinum`) albo korzysta z mapowania ręcznego. |
+| **Brama garażowa natywna (gate)** | ✅ LAB Bench | Wirtualna brama + kontaktron | Mapowanie ręczne encji `cover` na natywny `gate` (`garage_gate`/`sliding_gate`): `full_open`/`close`/`stop`, stan z kontaktronu, dwukierunkowa synchronizacja z HA. |
 | **Status online dla custom sensorów** | ⚠️ Ograniczenie UI | Kosmetyczne zachowanie Sinum | Wirtualne sensory w Sinum zgłaszają stan `unknown` na liście urządzeń, mimo że ich widgety i wartości działają. |
 | **Bramy jako przycisk monostabilny** | ✅ Przetestowane | Fizyczna instalacja domowa | Wariant `momentary`: natywny `button` w Sinum wywołuje `script.*`/`input_button.*`/`cover.*`, tekst pokazuje kontaktron, watchdog 3 s. |
 
@@ -294,7 +295,7 @@ It connects directly to the Sinum Cloud API, maps rooms 1:1 to Home Assistant Ar
 - **Weather Station & Forecasts**: Hourly and daily weather forecasts, solar irradiance, UV index, wind speed, atmospheric pressure, and humidity.
 - **Safe Relay Management**: Free relay outputs are exposed as switches; thermostat-controlled heating relays are exposed as read-only binary sensors and diagnostic attributes to prevent equipment damage and conflicting logic.
 - **Firmware Update Tracking**: Monitors available firmware updates for the hub, parent controllers, repeaters, and transceivers directly from the cloud.
-- **Built-in Async Bridge (`SinumBridge`)**: Bridges Zigbee2MQTT lights (RGB, color temperature in Kelvin, brightness), door/window contacts, momentary garage gates/fences (native Sinum buttons), environmental sensors, and AC modules into Sinum using standard Home Assistant device labels (default: `sinumbridge`).
+- **Built-in Async Bridge (`SinumBridge`)**: Bridges Zigbee2MQTT lights (RGB, color temperature in Kelvin, brightness), covers/blinds, door/window contacts, native garage gates, momentary gate/fence buttons, environmental sensors, and AC modules into Sinum using standard Home Assistant device/entity labels (default: `sinumbridge`).
 - **Real-Time Push via WebSocket**: The bridge listens to real-time Sinum cloud STOMP/SockJS events (< 1 s latency) with built-in echo suppression.
 - **Serialized Cloud Requests**: All calls share one per-entry request lock (the cloud allows one request in flight per hub), with retry/backoff for `429`/`5xx` and automatic token refresh.
 - **Momentary Gate Buttons**: Garage gates and fences use a native Sinum `button` plus a contact-state text element, call HA scripts/buttons/covers, and enforce a 3 s watchdog.
@@ -324,8 +325,9 @@ It connects directly to the Sinum Cloud API, maps rooms 1:1 to Home Assistant Ar
 | **11 Sinum UI Element Types** | 🧪 LAB Bench | Virtual testbed | All custom UI controls rendered and tested against cloud REST endpoints. |
 | **InfluxDB Statistics Injection** | 🧪 LAB Bench | Virtual testbed | Lua `statistics:addPoint` scripts generate historical graphs in Sinum. |
 | **Local LAN Connection** | ℹ️ Untested | Out of current scope | The hub reports LAN `<hub-LAN-IP>`, but Home Assistant and the hub reside in separate physical networks in the current test setup. The integration remains cloud-first; local API is documented in `docs/API-LOCAL.md`. |
-| **RTSP / NVR Video in Sinum** | ❌ Unsupported | Cloud API limitation | Cloud API returns `422 NvrDeviceNotFound` for virtual generic RTSP cameras. |
-| **Covers / Blinds from HA to Sinum** | ❌ Unsupported | Virtual device limitation | Sinum has no virtual variant for covers or blinds. |
+| **RTSP / NVR Video in Sinum** | ❌ Unsupported | Cloud API limitation | 2026-11-19 re-test: ONVIF discovery works (29 hub-LAN devices), but the target Frigate camera (`192.168.1.104`) is not visible/ONVIF; `POST parent-devices/video` with `type: generic` still returns `422 Device not found`. |
+| **Covers / Blinds from HA to Sinum** | ✅ LAB Bench | `blind_controller` Lua module | HA `cover` → Sinum `blind_controller` module (0–100%) with a Lua `target_opening` → `current_opening` mirror. The bridge auto-creates a custom device for labeled entities/devices or uses an explicit mapping. |
+| **Native Garage Gate** | ✅ LAB Bench | Virtual gate + contact sensor | Manual mapping of an HA `cover` to a native Sinum `gate` (`garage_gate`/`sliding_gate`): `full_open`/`close`/`stop`, contact-driven state and bidirectional sync. |
 | **Online Status on Custom Sensors** | ⚠️ Cosmetic | Sinum UI behavior | Virtual custom sensors report `unknown` status in Sinum UI, though values work. |
 | **Gates as Monostable Buttons** | ✅ Verified | Physical home setup | `momentary` variant: native Sinum `button` calls `script.*`/`input_button.*`/`cover.*`; `contact_state` text shows the sensor; 3 s watchdog. |
 
