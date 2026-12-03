@@ -28,9 +28,13 @@ release note.
    publishing the release.
 2. **Heat-pump 422s (P1).** Logs showed repeated
    `target_temperature_indoor: Parameter exceeds maximum range` for module 34.
-   The bridge now clamps to the module-reported min/max and rate-limits the
-   warning to once per entity per five minutes; the underlying API value still
-   needs observation if it recurs.
+   The HA climate target was **36.0 °C**, while the Sinum module reported
+   `target_temperature_indoor=320` (32.0 °C) and a reported maximum of 1000.
+   The module-reported maximum is therefore not the effective indoor limit;
+   the bridge now clamps to reported min/max and rate-limits the warning to one
+   per entity per five minutes. The effective Sinum indoor limit still needs
+   confirmation before auto-clamping to a guessed value, because lowering the
+   target would command the real heat pump.
 3. **Health reporting (P1).** `bridge_health` could say `ok` while `last_error`
    was populated. Health now tracks `last_error_at`, clears reconcile/stream
    errors after success and reports `degraded` for recent errors.
