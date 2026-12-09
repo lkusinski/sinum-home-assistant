@@ -35,6 +35,7 @@ Integracja obsługuje dwa transporty: **chmurę Sinum Cloud API** (domyślnie) o
 
 - **Dwa transporty: chmura i lokalne LAN**: Domyślnie chmura Sinum; opcjonalnie bezpośrednie połączenie z centralą w sieci LAN (`connection_mode: local`) przez statyczny token integracji — bez pośrednictwa chmury, z tym samym modelem danych i encjami.
 - **Natywne rolety (`cover`)**: Sterowanie `blind_controller` (WTP/SBUS/SLink): otwórz/zamknij, pozycja 0–100%, stop i tilt.
+- **Głowica grzejnikowa (`number`)**: `radiator_actuator` — otwarcie zaworu 0–100% (`opening`) dla WTP i modułów custom; sensory `opening`/`valve_temperature`, atrybuty min/max/emergency/bateria/sygnał.
 - **Furtki (`lock`)**: Wirtualne furtki Sinum (`wicket`) jako encje `lock` z komendami `lock`/`unlock` i stanem `locked`/`unlocked`/`closed`/`open`.
 - **Sceny i automacje Sinum**: Sceny jako encje `scene` (`activate`), automacje jako `switch` (`enable`/`disable`) z atrybutami stanu i błędów.
 - **Lokalny push WebSocket**: Tryb LAN nasłuchuje `/api/v1/ws`; zmiany urządzeń/scen/automacji odświeżają encje w ~1 s (z reconnectem).
@@ -64,6 +65,7 @@ Poniższa macierz przedstawia rzeczywisty, rzetelny stan wdrożenia — bez kolo
 | **Lokalne API LAN (`connection_mode: local`)** | ✅ Przetestowane | Dedykowany lab LAN | REST `/api/v1` + statyczny token integracji; na realnej centralce `sinum_lite` utworzono **141 encji / 50 urządzeń**, potwierdzono zapis i push WebSocket (~1 s). |
 | **Natywne rolety (`cover`)** | ✅ Przetestowane | Dedykowany lab LAN | `blind_controller` (WTP/SBUS/SLink): open/close/position/stop/tilt. Pozycja przez `target_opening`/`target_tilt`, stop komendą. |
 | **Furtki (`lock`)** | ✅ Przetestowane | Dedykowany lab LAN | Wirtualna furtka (`wicket`) jako `lock`: lock/unlock, stan locked/unlocked/closed/open, atrybuty `unlock_duration`/associations; czyszczenie po usunięciu. |
+| **Głowica grzejnikowa (`number`)** | ✅ Moduł custom / ⏳ fizyczna | Dedykowany lab LAN | `radiator_actuator`: `number` otwarcia 0–100%, sensory `opening`/`valve_temperature`; na module custom 40%→40, 70%→70. Fizyczna głowica w skrzynce **nie jest jeszcze sparowana**. |
 | **Sceny i automacje Sinum** | ✅ Przetestowane | Dedykowany lab LAN | Sceny jako encje `scene` (`activate`), automacje jako `switch` (`enable`/`disable`), z atrybutami enabled/banned/błędy. |
 | **Lokalny push WebSocket** | ✅ Przetestowane | Dedykowany lab LAN | `ws://<host>/api/v1/ws`; zdarzenia device/scene/automation odświeżają encje w ~1 s, z reconnectem. |
 | **Obszary (Areas) 1:1 z pokojami Sinum** | ✅ Przetestowane | Fizyczna instalacja domowa | 9 pokoi zmapowanych automatycznie, przypięte sensory temp/wilgotności. |
@@ -225,6 +227,7 @@ Integracja udostępnia następujące platformy:
 - **`scene`**: Sceny Sinum (`activate`).
 - **`camera`**: Kamery `video`/`ip_camera` (snapshot base64 + RTSP stream).
 - **`lock`**: Wirtualne furtki (`wicket`) — lock/unlock.
+- **`number`**: Głowica grzejnikowa (`radiator_actuator`) — otwarcie zaworu 0–100%.
 - **`update`**: Dostępność aktualizacji oprogramowania dla centrali i urządzeń podrzędnych.
 
 ---
@@ -315,6 +318,7 @@ It supports two transports: the **Sinum Cloud API** (default) and the **local LA
 - **Cloud and local LAN transports**: Cloud by default; optionally connect directly to the hub over LAN with a static integration token (`connection_mode: local`) using the same data model and entities.
 - **Native Covers**: `blind_controller` devices (WTP/SBUS/SLink) with open/close, position 0–100%, stop and tilt.
 - **Wickets (lock)**: Sinum virtual wickets as `lock` entities with lock/unlock and locked/unlocked/closed/open state.
+- **Radiator actuator (`number`)**: `radiator_actuator` valve opening 0–100% for WTP and custom modules, with opening/valve-temperature sensors and min/max/battery/signal attributes.
 - **Scenes and Automations**: Sinum scenes as `scene` entities and automations as `switch` entities with enabled/banned/error attributes.
 - **Local WebSocket Push**: The local mode listens on `/api/v1/ws`; device/scene/automation events refresh entities in ~1 s with reconnect.
 - **WTP Diagnostics (opt-in)**: Battery and signal sensors for WTP devices (values remain available as attributes by default).

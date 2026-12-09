@@ -333,6 +333,13 @@ MODULE_SENSOR_SPECS: dict[str, list[tuple]] = {
         ("soc", BATTERY, SensorDeviceClass.BATTERY, PERCENTAGE, None, 0,
          SensorStateClass.MEASUREMENT),
     ],
+    "radiator_actuator": [
+        ("opening", "Otwarcie zaworu", None, PERCENTAGE, 1, 0,
+         SensorStateClass.MEASUREMENT),
+        ("valve_temperature", "Temperatura zaworu",
+         SensorDeviceClass.TEMPERATURE, UnitOfTemperature.CELSIUS,
+         TEMP_SCALE, 1, SensorStateClass.MEASUREMENT),
+    ],
     "analog_input": [
         ("value", "Wartość", None, None, None, 2,
          SensorStateClass.MEASUREMENT),

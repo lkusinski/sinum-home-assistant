@@ -2,6 +2,17 @@
 
 All notable changes to this project will be documented in this file.
 
+## 1.16.0 — 2026-12-09
+
+- Add **radiator actuator** support: a `number` entity for the writable
+  `opening` value (0–100%) for native WTP actuators and custom-device
+  `radiator_actuator` modules, with min/max, emergency opening, valve
+  temperature, battery and signal attributes.
+- Custom `radiator_actuator` modules now expose `opening` and
+  `valve_temperature` sensors (when reported).
+- Verified with a temporary custom radiator module; when the physical actuator
+  is paired, the sensors/number appear automatically.
+
 ## 1.15.0 — 2026-12-09
 
 - Expose Sinum **virtual wickets** as Home Assistant `lock` entities:

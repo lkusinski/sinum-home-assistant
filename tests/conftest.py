@@ -21,6 +21,7 @@ if "homeassistant" not in sys.modules:
         COVER = "cover"
         LIGHT = "light"
         LOCK = "lock"
+        NUMBER = "number"
         SCENE = "scene"
         SENSOR = "sensor"
         SWITCH = "switch"
