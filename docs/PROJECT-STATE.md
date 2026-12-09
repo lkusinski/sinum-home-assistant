@@ -101,6 +101,9 @@ planned refactor. No credentials belong in this file.
 - **Metadata refresh (1.4.1):** mapping names/units are repaired from
   UTF-8/Latin-1 mojibake, and Sinum virtual device names follow the current HA
   friendly name on reconcile.
+- **Custom-module cleanup (1.14.2):** when a Sinum custom device module
+  disappears, its `custom_module_*` entities and orphan
+  `custom_device_module_*` device are removed on setup/reload.
 - **Registry cleanup (1.4.2):** HA devices for bridge-owned/legacy virtual
   Sinum devices without entities are removed on setup; dimmer/RGB lights share
   the module device instead of creating a second one.

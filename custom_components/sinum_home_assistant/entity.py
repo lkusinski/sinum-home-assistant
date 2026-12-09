@@ -436,6 +436,26 @@ def async_remove_deprecated_entities(
             obsolete.add(f"{entry.entry_id}_system_module_{device_id}_ip")
 
     registry = er.async_get(hass)
+    valid_modules = set(data.custom_modules)
+    module_prefixes = (
+        f"{entry.entry_id}_custom_module_",
+        f"{entry.entry_id}_custom_device_module_",
+    )
+    for entity in list(registry.entities.values()):
+        if entity.config_entry_id != entry.entry_id:
+            continue
+        unique_id = entity.unique_id or ""
+        for module_prefix in module_prefixes:
+            if not unique_id.startswith(module_prefix):
+                continue
+            head = unique_id[len(module_prefix) :].split("_", 1)[0]
+            try:
+                module_id = int(head)
+            except ValueError:
+                break
+            if module_id not in valid_modules:
+                obsolete.add(unique_id)
+            break
     for entity in list(registry.entities.values()):
         if (
             entity.config_entry_id == entry.entry_id
@@ -475,6 +495,7 @@ def async_remove_orphan_devices(
     }
     virtual_prefix = f"{entry.entry_id}_virtual_"
     legacy_prefix = f"{entry.entry_id}_custom_module_"
+    custom_device_prefix = f"{entry.entry_id}_custom_device_module_"
     removed = 0
     for device in list(registry.devices):
         if device.id in used:
@@ -486,6 +507,17 @@ def async_remove_orphan_devices(
             if identifier.startswith(legacy_prefix):
                 remove = True
                 break
+            if identifier.startswith(custom_device_prefix):
+                try:
+                    module_id = int(
+                        identifier[len(custom_device_prefix) :]
+                    )
+                except ValueError:
+                    continue
+                if module_id not in data.custom_modules:
+                    remove = True
+                    break
+                continue
             if not identifier.startswith(virtual_prefix):
                 continue
             try:

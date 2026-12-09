@@ -2,6 +2,15 @@
 
 All notable changes to this project will be documented in this file.
 
+## 1.14.2 — 2026-12-09
+
+- Clean up stale Home Assistant entities and devices when a Sinum custom
+  device module disappears (for example a test dimmer deleted from the hub):
+  remove orphan `custom_module_*` entities and `custom_device_module_*`
+  device-registry entries on setup/reload.
+- Add regression coverage via the lab workflow; entity/device counts return to
+  the expected set after deleting a test module.
+
 ## 1.14.1 — 2026-12-09
 
 - Make the camera `stream_source` compatible with both Home Assistant variants:
