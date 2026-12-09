@@ -2,6 +2,15 @@
 
 All notable changes to this project will be documented in this file.
 
+## 1.14.3 — 2026-12-09
+
+- For custom **RGB** modules, send the brightness command after color and
+  temperature commands, so `set_color`/`set_temperature` cannot leave the
+  light at the previous default brightness. Verified on the lab: 50% green →
+  Sinum brightness 50; 40% red → 40.
+- Verified custom **relay** modules as switches (on/off) and automatic cleanup
+  after deleting the parent custom device.
+
 ## 1.14.2 — 2026-12-09
 
 - Clean up stale Home Assistant entities and devices when a Sinum custom

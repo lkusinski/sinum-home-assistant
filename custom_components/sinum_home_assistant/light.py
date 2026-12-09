@@ -106,15 +106,6 @@ class SinumModuleLight(SinumDeviceEntity, LightEntity):
         commands: list[tuple[str, dict[str, Any]]] = []
         if not self.is_on:
             commands.append(("turn_on", {}))
-        brightness = kwargs.get(ATTR_BRIGHTNESS)
-        if isinstance(brightness, int):
-            level = max(1, min(100, round(brightness * 100 / 255)))
-            command = (
-                "set_level"
-                if self._module_type == "dimmer"
-                else "set_brightness"
-            )
-            commands.append((command, {command: [level, 1]}))
         rgb = kwargs.get(ATTR_RGB_COLOR)
         if (
             self._module_type != "dimmer"
@@ -130,6 +121,15 @@ class SinumModuleLight(SinumDeviceEntity, LightEntity):
             commands.append(
                 ("set_temperature", {"set_temperature": [kelvin, 1]})
             )
+        brightness = kwargs.get(ATTR_BRIGHTNESS)
+        if isinstance(brightness, int):
+            level = max(1, min(100, round(brightness * 100 / 255)))
+            command = (
+                "set_level"
+                if self._module_type == "dimmer"
+                else "set_brightness"
+            )
+            commands.append((command, {command: [level, 1]}))
         if not commands:
             commands.append(("turn_on", {}))
         for command, payload in commands:

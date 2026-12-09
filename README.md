@@ -11,7 +11,7 @@
 
 **Sinum Home Assistant** to niezależna, zaawansowana integracja dla central i automatyki domowej **Sinum** firmy **TECH Sterowniki**.
 
-Integracja obsługuje dwa transporty: **chmurę Sinum Cloud API** (domyślnie) oraz **lokalne API centrali w sieci LAN** (`connection_mode: local` — adres centrali + statyczny token integracji). Automatycznie mapuje pokoje 1:1 na obszary Home Assistant i udostępnia natywne encje klimatu, pogody, przekaźników, harmonogramów, diagnostyki oraz aktualizacji oprogramowania. Zawiera także wbudowany, działający asynchronicznie dwukierunkowy most **Home Assistant / Zigbee2MQTT ↔ Sinum** (`SinumBridge`), który pozwala prezentować i sterować urządzeniami z Home Assistant bezpośrednio w aplikacji i ekosystemie Sinum.
+Integracja obsługuje dwa transporty: **chmurę Sinum Cloud API** (domyślnie) oraz **lokalne API centrali w sieci LAN** (`connection_mode: local` — adres centrali + statyczny token integracji; REST + WebSocket). Automatycznie mapuje pokoje 1:1 na obszary Home Assistant i udostępnia natywne encje klimatu, pogody, przekaźników, rolet, kamer, scen, automacji, harmonogramów, diagnostyki (w tym baterii/sygnału WTP) oraz aktualizacji oprogramowania. Zawiera także wbudowany, działający asynchronicznie dwukierunkowy most **Home Assistant / Zigbee2MQTT ↔ Sinum** (`SinumBridge`) z tłumieniem echa, push w czasie rzeczywistym i obsługą świateł, rolet, kontaktronów, bram, czujników i klimatyzacji.
 
 ---
 
@@ -34,6 +34,10 @@ Integracja obsługuje dwa transporty: **chmurę Sinum Cloud API** (domyślnie) o
 ## Główne możliwości
 
 - **Dwa transporty: chmura i lokalne LAN**: Domyślnie chmura Sinum; opcjonalnie bezpośrednie połączenie z centralą w sieci LAN (`connection_mode: local`) przez statyczny token integracji — bez pośrednictwa chmury, z tym samym modelem danych i encjami.
+- **Natywne rolety (`cover`)**: Sterowanie `blind_controller` (WTP/SBUS/SLink): otwórz/zamknij, pozycja 0–100%, stop i tilt.
+- **Sceny i automacje Sinum**: Sceny jako encje `scene` (`activate`), automacje jako `switch` (`enable`/`disable`) z atrybutami stanu i błędów.
+- **Lokalny push WebSocket**: Tryb LAN nasłuchuje `/api/v1/ws`; zmiany urządzeń/scen/automacji odświeżają encje w ~1 s (z reconnectem).
+- **Diagnostyka WTP (opcjonalna)**: Bateria i sygnał urządzeń WTP jako encje diagnostyczne (domyślnie wartości w atrybutach).
 - **Kamery Sinum (`camera`)**: Urządzenia `video`/`ip_camera` z RTSP są wystawiane jako encje `camera` (snapshot base64 + stream RTSP); działa w labie LAN.
 - **Natywne encje klimatu (`climate`)**: Pełna obsługa termostatów pokojowych i regulatorów WTP. Odczyt temperatury bieżącej, nastawa temperatury zadanej z krokiem 0.5 °C, tryby pracy HVAC oraz stan aktywności (`hvac_action`: grzanie / chłodzenie / bezczynność / wyłączone).
 - **Automatyczne obszary 1:1 z pokojami Sinum**: Każdy pokój zdefiniowany w centrali Sinum staje się obszarem (Area) w Home Assistant z automatycznie przypisanymi encjami temperatury i wilgotności.
@@ -44,7 +48,7 @@ Integracja obsługuje dwa transporty: **chmurę Sinum Cloud API** (domyślnie) o
 - **Monitoring aktualizacji firmware (`update`)**: Encje aktualizacji dla centrali, sterowników, transceiverów i modułów rozszerzeń (wykrywa również wersje dostępne w chmurze, niewidoczne jeszcze w aplikacji mobilnej).
 - **Harmonogramy termiczne**: Odczyt aktualnej nastawy z aktywnego harmonogramu, stan aktywności oraz temperatura zapasowa w atrybutach.
 - **Wbudowany most dwukierunkowy (`SinumBridge`)**: Działa wewnątrz integracji na pętli zdarzeń Home Assistant. Umożliwia wystawienie żarówek (włącz/wyłącz, jasność, RGB, barwa biała Kelvin), rolet/żaluzji (0–100%), kontaktronów, bram (natywny `gate` lub impuls), czujników temp/wilgotności oraz klimatyzacji AC do aplikacji Sinum.
-- **Komunikacja push w czasie rzeczywistym**: Most wykorzystuje strumień WebSocket STOMP/SockJS w chmurze Sinum — zmiany z aplikacji Sinum trafiają do Home Assistant w ułamku sekundy (< 1 s).
+- **Komunikacja push w czasie rzeczywistym**: Most wykorzystuje STOMP/SockJS w chmurze Sinum, a tryb lokalny strumień `/api/v1/ws` — zmiany trafiają do Home Assistant w ~1 s.
 - **Bezpieczne uwierzytelnianie**: Hasło do konta Sinum jest używane wyłącznie jednorazowo podczas konfiguracji do pobrania tokenów. W konfiguracji zapisywany jest wyłącznie `refresh_token`, a tokeny dostępowe odnawiają się automatycznie w pamięci.
 
 ---
@@ -297,18 +301,22 @@ Więcej informacji technicznych i poradników znajduje się w katalogu `docs/`:
 
 **Sinum Home Assistant** is a native, comprehensive Home Assistant integration for **Sinum** heating and home automation systems manufactured by **TECH Sterowniki**.
 
-It supports two transports: the **Sinum Cloud API** (default) and the **local LAN API** (`connection_mode: local`, hub address + static integration token). It maps rooms 1:1 to Home Assistant Areas and provides native entities for climate control, weather monitoring, relay management, schedules, diagnostics, and firmware updates. It also includes an asynchronous, real-time bidirectional **Home Assistant / Zigbee2MQTT ↔ Sinum bridge** (`SinumBridge`), enabling you to view and control your Home Assistant devices directly from the Sinum mobile app.
+It supports two transports: the **Sinum Cloud API** (default) and the **local LAN API** (`connection_mode: local`, hub address + static integration token; REST + WebSocket). It maps rooms 1:1 to Home Assistant Areas and provides native entities for climate, weather, relays, covers, cameras, scenes, automations, schedules, diagnostics (including WTP battery/signal) and firmware updates. It also includes an asynchronous, real-time bidirectional **Home Assistant / Zigbee2MQTT ↔ Sinum bridge** (`SinumBridge`) with echo suppression and support for lights, covers, contacts, gates, sensors and AC.
 
 ### Key Features
 
 - **Cloud and local LAN transports**: Cloud by default; optionally connect directly to the hub over LAN with a static integration token (`connection_mode: local`) using the same data model and entities.
+- **Native Covers**: `blind_controller` devices (WTP/SBUS/SLink) with open/close, position 0–100%, stop and tilt.
+- **Scenes and Automations**: Sinum scenes as `scene` entities and automations as `switch` entities with enabled/banned/error attributes.
+- **Local WebSocket Push**: The local mode listens on `/api/v1/ws`; device/scene/automation events refresh entities in ~1 s with reconnect.
+- **WTP Diagnostics (opt-in)**: Battery and signal sensors for WTP devices (values remain available as attributes by default).
 - **Native Climate Entities**: Room thermostats and WTP temperature regulators with 0.5 °C setpoint control, current temperature tracking, HVAC modes, and heating/cooling action states (`hvac_action`).
 - **Automatic 1:1 Area Mapping**: Sinum rooms are mirrored as Home Assistant Areas with temperature and humidity entities assigned automatically.
 - **Weather Station & Forecasts**: Hourly and daily weather forecasts, solar irradiance, UV index, wind speed, atmospheric pressure, and humidity.
 - **Safe Relay Management**: Free relay outputs are exposed as switches; thermostat-controlled heating relays are exposed as read-only binary sensors and diagnostic attributes to prevent equipment damage and conflicting logic.
 - **Firmware Update Tracking**: Monitors available firmware updates for the hub, parent controllers, repeaters, and transceivers directly from the cloud.
 - **Built-in Async Bridge (`SinumBridge`)**: Bridges Zigbee2MQTT lights (RGB, color temperature in Kelvin, brightness), covers/blinds, door/window contacts, native garage gates, momentary gate/fence buttons, environmental sensors, and AC modules into Sinum using standard Home Assistant device/entity labels (default: `sinumbridge`).
-- **Real-Time Push via WebSocket**: The bridge listens to real-time Sinum cloud STOMP/SockJS events (< 1 s latency) with built-in echo suppression.
+- **Real-Time Push via WebSocket**: The bridge listens to Sinum cloud STOMP/SockJS events and, in local mode, to `/api/v1/ws`; changes reach Home Assistant in ~1 s with built-in echo suppression.
 - **Serialized Cloud Requests**: All calls share one per-entry request lock (the cloud allows one request in flight per hub), with retry/backoff for `429`/`5xx` and automatic token refresh.
 - **Momentary Gate Buttons**: Garage gates and fences use a native Sinum `button` plus a contact-state text element, call HA scripts/buttons/covers, and enforce a 3 s watchdog.
 - **Availability Propagation**: `unavailable`/`unknown` Home Assistant entities mark their Sinum virtual device as `offline`; actions are ignored until the entity recovers.
