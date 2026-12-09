@@ -2,6 +2,62 @@
 
 All notable changes to this project will be documented in this file.
 
+## 1.13.0 — 2026-12-09
+
+- Expose native Sinum **scenes** as Home Assistant `scene` entities. Activating
+  a scene calls `POST /scenes/{id}/command/activate`; attributes include the
+  Sinum id, type, room and enabled/banned state.
+- Expose native Sinum **automations** as `switch` entities that enable or
+  disable the automation (`enable`/`disable` commands) and report banned state,
+  errors and maximum execution time.
+- The local WebSocket stream now refreshes on scene/automation events in
+  addition to device state changes.
+- Diagnostics report scene and automation counts.
+
+## 1.12.0 — 2026-12-09
+
+- Add an opt-in **WTP diagnostics** option that exposes per-device
+  **battery** and **signal** diagnostic sensors for WTP devices
+  (battery-powered sensors, regulators and buttons). It is off by default to
+  keep the entity list small; values remain available as attributes.
+- Fix the `DeviceInfo['via_device_id']` deprecation warning by passing
+  `via_device_id` when creating device info instead of assigning it afterwards
+  (required before Home Assistant 2027.12).
+
+## 1.11.0 — 2026-12-09
+
+- Add native **cover** entities for Sinum `blind_controller` devices on WTP,
+  SBUS and SLink buses: open, close, set position, stop and (when supported)
+  tilt position. Position writes use `target_opening`/`target_tilt`; stop uses
+  the device `stop` command. Attributes expose target/current values, covering
+  type, control mode and motor timings.
+- Add **local WebSocket push** for the local transport
+  (`ws://<host>/api/v1/ws?access_token=...`). Device, scene and automation
+  state changes trigger a debounced coordinator refresh, with exponential
+  reconnect and a full refresh after reconnect. This removes the 30 s polling
+  delay for local updates.
+- Diagnostics expose the local event stream state, reconnect count and last
+  event.
+- Add local WebSocket URL tests.
+
+## 1.10.0 — 2026-12-09
+
+- Add a **local LAN transport** (`connection_mode: local`) alongside the
+  existing Sinum cloud mode. The local client talks to
+  `http://<hub>/api/v1` with a static integration token (raw `Authorization`
+  header; `Bearer` also accepted), reuses the same normalized data model and
+  endpoints, and keeps the cloud path as the default for existing entries.
+- Config flow now starts with a connection mode choice (cloud/local); local
+  asks for the hub address and an integration token. Reauth supports entering
+  a new token for local entries.
+- The bridge skips the cloud STOMP/SockJS stream for local entries and keeps
+  HA→Sinum events plus periodic reconciliation; bridge health reports
+  `stream_supported` and does not mark local mode as degraded for a missing
+  stream.
+- Diagnostics expose `connection_mode`/`host` and redact the local API token.
+- Add unit tests for the local client (URL/header building, auth and
+  not-supported handling).
+
 ## 1.9.1 — 2026-12-03
 
 - Clamp heat-pump target temperatures to the module's reported minimum and

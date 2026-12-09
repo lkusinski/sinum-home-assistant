@@ -91,3 +91,20 @@ def test_visible_non_bridge_modules_keep_their_room():
 
     assert data.custom_modules[12]["room_id"] == 13
     assert data.custom_modules[12]["temperature"] == 215
+
+
+def test_scenes_and_automations_are_indexed():
+    data = build_data(
+        info={},
+        rooms=[],
+        parents={},
+        devices={},
+        weather=None,
+        scenes=[{"id": 1, "name": "Scena"}, {"id": 2, "name": "Druga"}],
+        automations=[{"id": 3, "name": "Automat"}],
+    )
+
+    assert set(data.scenes) == {1, 2}
+    assert set(data.automations) == {3}
+    assert data.scenes[1]["name"] == "Scena"
+    assert data.automations[3]["name"] == "Automat"

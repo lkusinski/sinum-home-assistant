@@ -3,11 +3,26 @@
     "step": {
       "user": {
         "title": "Connect to Sinum",
+        "description": "Choose how Home Assistant should reach the Sinum hub. Cloud uses the Sinum account; local talks directly to the hub on your LAN using an integration token.",
+        "data": {
+          "connection_mode": "Connection mode"
+        }
+      },
+      "cloud": {
+        "title": "Connect via Sinum cloud",
         "description": "Sign in with the Sinum account that owns the hub. The cloud device ID is the `uid` shown by the Sinum app or in the hub settings, for example `{device_id_example}`.",
         "data": {
           "email": "E-mail",
           "password": "Password",
           "device_id": "Cloud device ID"
+        }
+      },
+      "local": {
+        "title": "Connect locally",
+        "description": "Enter the hub LAN address and a static integration token from Sinum: Settings -> System -> Integrations -> Add token for integration.",
+        "data": {
+          "host": "Hub address (IP or host)",
+          "api_token": "Integration API token"
         }
       },
       "reauth_confirm": {
@@ -16,10 +31,18 @@
         "data": {
           "password": "Password"
         }
+      },
+      "reauth_local": {
+        "title": "Reauthenticate local Sinum",
+        "description": "The local API token is no longer valid. Enter a new integration token for this hub.",
+        "data": {
+          "api_token": "Integration API token"
+        }
       }
     },
     "error": {
       "invalid_auth": "Invalid e-mail or password.",
+      "invalid_token": "Invalid local API token.",
       "invalid_device_id": "The cloud device ID does not match this account or hub.",
       "cannot_connect": "Cannot connect to Sinum."
     },
@@ -32,7 +55,7 @@
     "step": {
       "init": {
         "title": "Sinum Home Assistant",
-        "description": "Cloud polling is intentionally conservative. Weather adds one request per cycle; system modules add diagnostic entities.",
+        "description": "Polling is intentionally conservative. Weather adds one request per cycle; system modules add diagnostic entities.",
         "data": {
           "scan_interval": "Polling interval (seconds)",
           "enable_weather": "Enable weather and forecast",
@@ -40,7 +63,8 @@
           "enable_schedules": "Enable schedules",
           "bridge_enabled": "Expose selected HA devices to Sinum",
           "bridge_label": "HA selection label",
-          "bridge_room_id": "Target Sinum room ID (0 = default)"
+          "bridge_room_id": "Target Sinum room ID (0 = default)",
+          "enable_wtp_diagnostics": "Enable WTP battery/signal diagnostic sensors"
         }
       }
     }

@@ -13,7 +13,13 @@ from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from .api import SinumHomeAssistantError
 from .coordinator import SinumHomeAssistantCoordinator
 from .data import is_managed_relay
-from .entity import SinumDeviceEntity, generic_device_info, wtp_device_info
+from .entity import (
+    SinumDeviceEntity,
+    SinumHomeAssistantEntity,
+    generic_device_info,
+    hub_device_info,
+    wtp_device_info,
+)
 
 PARALLEL_UPDATES = 1
 
@@ -87,6 +93,79 @@ class SinumRelaySwitch(SinumDeviceEntity, SwitchEntity):
         await self.coordinator.async_request_refresh()
 
 
+class SinumAutomationSwitch(SinumHomeAssistantEntity, SwitchEntity):
+    """A native Sinum automation exposed as an enabled/disabled switch."""
+
+    _attr_has_entity_name = False
+    _attr_device_class = SwitchDeviceClass.SWITCH
+    _attr_icon = "mdi:robot"
+
+    def __init__(
+        self,
+        coordinator: SinumHomeAssistantCoordinator,
+        device_info: Any,
+        automation_id: int,
+    ) -> None:
+        super().__init__(
+            coordinator, device_info, f"automation_{automation_id}_switch"
+        )
+        self._automation_id = automation_id
+        automation = coordinator.data.automations.get(automation_id, {})
+        self._attr_name = str(
+            automation.get("name") or f"Automacja {automation_id}"
+        ).strip()
+
+    @property
+    def available(self) -> bool:
+        return (
+            self.coordinator.last_update_success
+            and self._automation_id in self.coordinator.data.automations
+        )
+
+    @property
+    def is_on(self) -> bool | None:
+        automation = self.coordinator.data.automations.get(
+            self._automation_id
+        )
+        if automation is None:
+            return None
+        return bool(automation.get("enabled")) and not bool(
+            automation.get("banned")
+        )
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        automation = self.coordinator.data.automations.get(
+            self._automation_id, {}
+        )
+        return {
+            "sinum_id": self._automation_id,
+            "sinum_type": automation.get("type"),
+            "banned": automation.get("banned"),
+            "ban_reason": automation.get("ban_reason"),
+            "error_counter": automation.get("error_counter"),
+            "max_execution_time": automation.get("max_execution_time"),
+        }
+
+    async def async_turn_on(self, **kwargs: Any) -> None:
+        await self._async_set_enabled(True)
+
+    async def async_turn_off(self, **kwargs: Any) -> None:
+        await self._async_set_enabled(False)
+
+    async def _async_set_enabled(self, enabled: bool) -> None:
+        command = "enable" if enabled else "disable"
+        try:
+            await self.coordinator.client.async_post(
+                f"automations/{self._automation_id}/command/{command}", {}
+            )
+        except SinumHomeAssistantError as err:
+            raise HomeAssistantError(
+                f"Cannot change Sinum automation: {err}"
+            ) from err
+        await self.coordinator.async_request_refresh()
+
+
 async def async_setup_entry(
     hass: HomeAssistant,
     entry: ConfigEntry,
@@ -129,5 +208,13 @@ async def async_setup_entry(
                     store=group,
                 )
             )
+
+    automation_info = hub_device_info(entry.entry_id, data)
+    for automation_id in data.automations:
+        entities.append(
+            SinumAutomationSwitch(
+                coordinator, automation_info, automation_id
+            )
+        )
 
     async_add_entities(entities)

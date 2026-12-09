@@ -8,9 +8,18 @@ from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.redact import async_redact_data
 
-from .const import CONF_DEVICE_ID, CONF_EMAIL, CONF_REFRESH_TOKEN
+from .const import (
+    CONF_API_TOKEN,
+    CONF_CONNECTION_MODE,
+    CONF_DEVICE_ID,
+    CONF_EMAIL,
+    CONF_HOST,
+    CONF_REFRESH_TOKEN,
+    DEFAULT_CONNECTION_MODE,
+)
 
 TO_REDACT = {
+    CONF_API_TOKEN,
     CONF_EMAIL,
     CONF_DEVICE_ID,
     CONF_REFRESH_TOKEN,
@@ -25,6 +34,7 @@ async def async_get_config_entry_diagnostics(
     coordinator = entry.runtime_data
     data = coordinator.data
     bridge = getattr(coordinator, "bridge", None)
+    local_stream = getattr(coordinator, "local_stream", None)
     bridge_info: dict[str, Any] = {"enabled": bridge is not None}
     if bridge is not None:
         bridge_info.update(
@@ -49,6 +59,10 @@ async def async_get_config_entry_diagnostics(
             "title": entry.title,
             "version": entry.version,
             "minor_version": entry.minor_version,
+            "connection_mode": entry.data.get(
+                CONF_CONNECTION_MODE, DEFAULT_CONNECTION_MODE
+            ),
+            "host": entry.data.get(CONF_HOST),
             "data": async_redact_data(dict(entry.data), TO_REDACT),
             "options": dict(entry.options),
         },
@@ -63,6 +77,8 @@ async def async_get_config_entry_diagnostics(
             "device_counts": device_counts,
             "parent_counts": parent_counts,
             "schedules": len(data.schedules),
+            "scenes": len(data.scenes),
+            "automations": len(data.automations),
             "weather": data.weather is not None,
             "maintenance": data.maintenance,
             "energy_center": {
@@ -85,4 +101,7 @@ async def async_get_config_entry_diagnostics(
             },
         },
         "bridge": bridge_info,
+        "local_stream": (
+            local_stream.snapshot() if local_stream is not None else None
+        ),
     }

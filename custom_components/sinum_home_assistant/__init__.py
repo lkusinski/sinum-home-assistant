@@ -12,13 +12,23 @@ from homeassistant.exceptions import ConfigEntryAuthFailed, ConfigEntryNotReady
 from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 
-from .api import SinumAuthError, SinumHomeAssistantClient, SinumHomeAssistantError
+from .api import (
+    SinumAuthError,
+    SinumHomeAssistantClient,
+    SinumHomeAssistantError,
+    SinumLocalClient,
+)
 from .bridge import SinumBridge
 from .const import (
+    CONF_API_TOKEN,
     CONF_BRIDGE_ENABLED,
+    CONF_CONNECTION_MODE,
     CONF_DEVICE_ID,
     CONF_EMAIL,
+    CONF_HOST,
     CONF_REFRESH_TOKEN,
+    CONNECTION_MODE_LOCAL,
+    DEFAULT_CONNECTION_MODE,
     DOMAIN,
     PLATFORMS,
 )
@@ -33,6 +43,7 @@ from .entity import (
     async_remove_system_module_entities,
     async_remove_weather_entities,
 )
+from .local_stream import SinumLocalStream
 from .services import async_setup_services, async_unload_services
 
 _LOGGER = logging.getLogger(__name__)
@@ -58,13 +69,21 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
             data={**entry.data, CONF_REFRESH_TOKEN: token},
         )
 
-    client = SinumHomeAssistantClient(
-        async_get_clientsession(hass),
-        email=entry.data[CONF_EMAIL],
-        device_id=entry.data[CONF_DEVICE_ID],
-        refresh_token=entry.data.get(CONF_REFRESH_TOKEN),
-        token_update=_store_refresh_token,
-    )
+    mode = entry.data.get(CONF_CONNECTION_MODE, DEFAULT_CONNECTION_MODE)
+    if mode == CONNECTION_MODE_LOCAL:
+        client = SinumLocalClient(
+            async_get_clientsession(hass),
+            host=str(entry.data.get(CONF_HOST, "")),
+            token=str(entry.data.get(CONF_API_TOKEN, "")),
+        )
+    else:
+        client = SinumHomeAssistantClient(
+            async_get_clientsession(hass),
+            email=entry.data[CONF_EMAIL],
+            device_id=entry.data[CONF_DEVICE_ID],
+            refresh_token=entry.data.get(CONF_REFRESH_TOKEN),
+            token_update=_store_refresh_token,
+        )
 
     try:
         await client.async_ensure_token()
@@ -77,6 +96,19 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     await coordinator.async_config_entry_first_refresh()
 
     entry.runtime_data = coordinator
+    if mode == CONNECTION_MODE_LOCAL:
+        local_stream = SinumLocalStream(hass, client, coordinator)
+        coordinator.local_stream = local_stream
+        await local_stream.async_start()
+
+        async def _async_stop_local_stream(_event: Event) -> None:
+            await local_stream.async_stop()
+
+        entry.async_on_unload(
+            hass.bus.async_listen_once(
+                EVENT_HOMEASSISTANT_STOP, _async_stop_local_stream
+            )
+        )
     area_signature: set[tuple[str, str]] | None = None
     async_ensure_device_hierarchy(
         hass, entry, coordinator.data, coordinator.enable_system_modules
@@ -89,7 +121,12 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         async_remove_weather_entities(hass, entry)
     if not coordinator.enable_schedules:
         async_remove_schedule_entities(hass, entry)
-    async_remove_deprecated_entities(hass, entry, coordinator.data)
+    async_remove_deprecated_entities(
+        hass,
+        entry,
+        coordinator.data,
+        coordinator.enable_wtp_diagnostics,
+    )
     async_remove_orphan_devices(hass, entry, coordinator.data)
     await async_assign_areas(hass, entry, coordinator.data)
     area_signature = set(coordinator.data.area_names.items())
@@ -133,6 +170,9 @@ async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     """Unload a Sinum Home Assistant config entry."""
 
     coordinator: SinumHomeAssistantCoordinator | None = entry.runtime_data
+    local_stream = getattr(coordinator, "local_stream", None)
+    if local_stream is not None:
+        await local_stream.async_stop()
     bridge = getattr(coordinator, "bridge", None)
     if bridge is not None:
         await bridge.async_stop()

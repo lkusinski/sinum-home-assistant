@@ -95,7 +95,13 @@ def generic_device_info(
 ) -> DeviceInfo:
     device_id = int(device["id"])
     software = str(device.get("software_version") or "")
-    device_info = DeviceInfo(
+    parent_id = device.get("parent_id")
+    via = (
+        data.parent_ids.get(group, {}).get(parent_id)
+        if isinstance(parent_id, int)
+        else None
+    )
+    return DeviceInfo(
         identifiers={(DOMAIN, f"{entry_id}_{group}_{device_id}")},
         name=str(device.get("name") or f"{group} {device_id}").strip(),
         manufacturer=MANUFACTURER,
@@ -103,13 +109,8 @@ def generic_device_info(
         sw_version=software,
         serial_number=str(device.get("address") or device.get("uuid") or ""),
         suggested_area=_room(data, device),
+        via_device_id=via,
     )
-    parent_id = device.get("parent_id")
-    if isinstance(parent_id, int):
-        via = data.parent_ids.get(group, {}).get(parent_id)
-        if via is not None:
-            device_info["via_device_id"] = via
-    return device_info
 
 
 def generic_parent_device_info(
@@ -160,7 +161,12 @@ def wtp_device_info(
     software = str(device.get("software_version") or "")
     name = str(device.get("name") or f"WTP {device_id}").strip()
     room = _room(data, device)
-    device_info = DeviceInfo(
+    via = (
+        data.wtp_parent_ids.get(int(parent["id"]))
+        if parent is not None
+        else None
+    )
+    return DeviceInfo(
         identifiers={(DOMAIN, f"{entry_id}_wtp_{device_id}")},
         name=name,
         manufacturer=MANUFACTURER,
@@ -168,12 +174,8 @@ def wtp_device_info(
         sw_version=software,
         serial_number=str(device.get("address") or ""),
         suggested_area=room,
+        via_device_id=via,
     )
-    if parent is not None:
-        device_info["via_device_id"] = data.wtp_parent_ids.get(
-            int(parent["id"])
-        )
-    return device_info
 
 
 def virtual_device_info(
@@ -395,14 +397,18 @@ def async_remove_schedule_entities(
 
 
 def async_remove_deprecated_entities(
-    hass: HomeAssistant, entry: ConfigEntry, data: SinumHomeAssistantData
+    hass: HomeAssistant,
+    entry: ConfigEntry,
+    data: SinumHomeAssistantData,
+    include_wtp_diagnostics: bool = False,
 ) -> None:
     """Remove entities now represented on their parent or as attributes."""
 
     obsolete: set[str] = set()
-    for device_id in data.wtp:
-        obsolete.add(f"{entry.entry_id}_wtp_{device_id}_signal")
-        obsolete.add(f"{entry.entry_id}_wtp_{device_id}_battery")
+    if not include_wtp_diagnostics:
+        for device_id in data.wtp:
+            obsolete.add(f"{entry.entry_id}_wtp_{device_id}_signal")
+            obsolete.add(f"{entry.entry_id}_wtp_{device_id}_battery")
     for parent_id in data.parents_wtp:
         obsolete.add(f"{entry.entry_id}_wtp_parent_{parent_id}_signal")
         obsolete.add(f"{entry.entry_id}_wtp_parent_{parent_id}_battery")

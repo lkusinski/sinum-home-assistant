@@ -11,7 +11,7 @@
 
 **Sinum Home Assistant** to niezależna, zaawansowana integracja dla central i automatyki domowej **Sinum** firmy **TECH Sterowniki**.
 
-Integracja komunikuje się bezpośrednio z chmurą Sinum Cloud API, automatycznie mapuje pokoje 1:1 na obszary Home Assistant i udostępnia natywne encje klimatu, pogody, przekaźników, harmonogramów, diagnostyki oraz aktualizacji oprogramowania. Zawiera także wbudowany, działający asynchronicznie dwukierunkowy most **Home Assistant / Zigbee2MQTT ↔ Sinum** (`SinumBridge`), który pozwala prezentować i sterować urządzeniami z Home Assistant bezpośrednio w aplikacji i ekosystemie Sinum.
+Integracja obsługuje dwa transporty: **chmurę Sinum Cloud API** (domyślnie) oraz **lokalne API centrali w sieci LAN** (`connection_mode: local` — adres centrali + statyczny token integracji). Automatycznie mapuje pokoje 1:1 na obszary Home Assistant i udostępnia natywne encje klimatu, pogody, przekaźników, harmonogramów, diagnostyki oraz aktualizacji oprogramowania. Zawiera także wbudowany, działający asynchronicznie dwukierunkowy most **Home Assistant / Zigbee2MQTT ↔ Sinum** (`SinumBridge`), który pozwala prezentować i sterować urządzeniami z Home Assistant bezpośrednio w aplikacji i ekosystemie Sinum.
 
 ---
 
@@ -33,6 +33,7 @@ Integracja komunikuje się bezpośrednio z chmurą Sinum Cloud API, automatyczni
 
 ## Główne możliwości
 
+- **Dwa transporty: chmura i lokalne LAN**: Domyślnie chmura Sinum; opcjonalnie bezpośrednie połączenie z centralą w sieci LAN (`connection_mode: local`) przez statyczny token integracji — bez pośrednictwa chmury, z tym samym modelem danych i encjami.
 - **Natywne encje klimatu (`climate`)**: Pełna obsługa termostatów pokojowych i regulatorów WTP. Odczyt temperatury bieżącej, nastawa temperatury zadanej z krokiem 0.5 °C, tryby pracy HVAC oraz stan aktywności (`hvac_action`: grzanie / chłodzenie / bezczynność / wyłączone).
 - **Automatyczne obszary 1:1 z pokojami Sinum**: Każdy pokój zdefiniowany w centrali Sinum staje się obszarem (Area) w Home Assistant z automatycznie przypisanymi encjami temperatury i wilgotności.
 - **Kompletna stacja pogodowa (`weather` + sensory)**: Warunki bieżące oraz prognoza godzinowa i dzienna z centrali Sinum (temperatura, wilgotność, ciśnienie, prędkość wiatru, indeks UV, promieniowanie słoneczne).
@@ -54,6 +55,10 @@ Poniższa macierz przedstawia rzeczywisty, rzetelny stan wdrożenia — bez kolo
 | Funkcja / Komponent | Status | Środowisko weryfikacji | Szczegóły i uwagi |
 |---|:---:|---|---|
 | **Chmura Sinum Cloud API & OAuth2** | ✅ Przetestowane | Fizyczna instalacja domowa | Logowanie, odnawianie `refresh_token`, obsługa błędów sieci i restartów. |
+| **Lokalne API LAN (`connection_mode: local`)** | ✅ Przetestowane | Dedykowany lab LAN | REST `/api/v1` + statyczny token integracji; na realnej centralce `sinum_lite` utworzono **135 encji / 46 urządzeń**, potwierdzono zapis i push WebSocket (~1 s). |
+| **Natywne rolety (`cover`)** | ✅ Przetestowane | Dedykowany lab LAN | `blind_controller` (WTP/SBUS/SLink): open/close/position/stop/tilt. Pozycja przez `target_opening`/`target_tilt`, stop komendą. |
+| **Sceny i automacje Sinum** | ✅ Przetestowane | Dedykowany lab LAN | Sceny jako encje `scene` (`activate`), automacje jako `switch` (`enable`/`disable`), z atrybutami enabled/banned/błędy. |
+| **Lokalny push WebSocket** | ✅ Przetestowane | Dedykowany lab LAN | `ws://<host>/api/v1/ws`; zdarzenia device/scene/automation odświeżają encje w ~1 s, z reconnectem. |
 | **Obszary (Areas) 1:1 z pokojami Sinum** | ✅ Przetestowane | Fizyczna instalacja domowa | 9 pokoi zmapowanych automatycznie, przypięte sensory temp/wilgotności. |
 | **Termostaty pokojowe i WTP (`climate`)** | ✅ Przetestowane | Fizyczna instalacja domowa | Odczyt temp, nastawa zadana (krok 0.5 °C), `hvac_action` (heating/idle/off). |
 | **Stacja pogodowa & prognoza (`weather`)** | ✅ Przetestowane | Fizyczna instalacja domowa | Warunki bieżące, prognoza godzinowa i dzienna, indeks UV, ciśnienie, wiatr. |
@@ -166,13 +171,17 @@ flowchart TD
 
 ## Konfiguracja
 
-W kreatorze konfiguracji (UI) podaj:
+W kreatorze konfiguracji (UI) najpierw wybierz **tryb połączenia**:
 
-1. **Adres e-mail** i **hasło** do konta w aplikacji Sinum.
-2. **Identyfikator centrali w chmurze (`uid`)** — znajdziesz go w aplikacji mobilnej Sinum w szczegółach centrali lub w menu ustawień zaawansowanych.
+1. **Chmura (domyślnie)** — podaj:
+   - **adres e-mail** i **hasło** do konta w aplikacji Sinum,
+   - **identyfikator centrali w chmurze (`uid`)** — w aplikacji mobilnej Sinum w szczegółach centrali lub w ustawieniach zaawansowanych.
+2. **Lokalny (LAN)** — podaj:
+   - **adres centrali** (IP lub host, np. `192.168.1.50`),
+   - **statyczny token integracji** z UI centrali: *Ustawienia → System → Integracje → Dodaj token integracji*.
 
 > [!NOTE]
-> Hasło jest wykorzystywane wyłącznie jednorazowo w procesie OAuth2. W konfiguracji Home Assistant przechowywany jest wyłącznie token odświeżania (`refresh_token`).
+> W trybie chmurowym hasło jest wykorzystywane wyłącznie jednorazowo w procesie OAuth2; w konfiguracji przechowywany jest tylko `refresh_token`. W trybie lokalnym przechowywany jest token integracji, który można w każdej chwili unieważnić w UI centrali.
 
 ### Dostępne opcje integracji
 
@@ -287,10 +296,11 @@ Więcej informacji technicznych i poradników znajduje się w katalogu `docs/`:
 
 **Sinum Home Assistant** is a native, comprehensive Home Assistant integration for **Sinum** heating and home automation systems manufactured by **TECH Sterowniki**.
 
-It connects directly to the Sinum Cloud API, maps rooms 1:1 to Home Assistant Areas, and provides native entities for climate control, weather monitoring, relay management, schedules, diagnostics, and firmware updates. It also includes an asynchronous, real-time bidirectional **Home Assistant / Zigbee2MQTT ↔ Sinum bridge** (`SinumBridge`), enabling you to view and control your Home Assistant devices directly from the Sinum mobile app.
+It supports two transports: the **Sinum Cloud API** (default) and the **local LAN API** (`connection_mode: local`, hub address + static integration token). It maps rooms 1:1 to Home Assistant Areas and provides native entities for climate control, weather monitoring, relay management, schedules, diagnostics, and firmware updates. It also includes an asynchronous, real-time bidirectional **Home Assistant / Zigbee2MQTT ↔ Sinum bridge** (`SinumBridge`), enabling you to view and control your Home Assistant devices directly from the Sinum mobile app.
 
 ### Key Features
 
+- **Cloud and local LAN transports**: Cloud by default; optionally connect directly to the hub over LAN with a static integration token (`connection_mode: local`) using the same data model and entities.
 - **Native Climate Entities**: Room thermostats and WTP temperature regulators with 0.5 °C setpoint control, current temperature tracking, HVAC modes, and heating/cooling action states (`hvac_action`).
 - **Automatic 1:1 Area Mapping**: Sinum rooms are mirrored as Home Assistant Areas with temperature and humidity entities assigned automatically.
 - **Weather Station & Forecasts**: Hourly and daily weather forecasts, solar irradiance, UV index, wind speed, atmospheric pressure, and humidity.
@@ -325,7 +335,7 @@ It connects directly to the Sinum Cloud API, maps rooms 1:1 to Home Assistant Ar
 | **Lua Modules as HA Entities** | ✅ LAB Bench | Virtual testbed | Relay → `switch`, dimmer/RGB → `light`, sensors/meters → `sensor`, inputs → `binary_sensor`; bridge-owned modules are filtered. |
 | **11 Sinum UI Element Types** | 🧪 LAB Bench | Virtual testbed | All custom UI controls rendered and tested against cloud REST endpoints. |
 | **InfluxDB Statistics Injection** | 🧪 LAB Bench | Virtual testbed | Lua `statistics:addPoint` scripts generate historical graphs in Sinum. |
-| **Local LAN Connection** | ℹ️ Untested | Out of current scope | The hub reports LAN `<hub-LAN-IP>`, but Home Assistant and the hub reside in separate physical networks in the current test setup. The integration remains cloud-first; local API is documented in `docs/API-LOCAL.md`. |
+| **Local LAN Connection** | ✅ Verified | Dedicated LAN testbed | `connection_mode: local` with a hub address and a static integration token. On a real `sinum_lite` hub it created 135 entities / 46 devices; relay, cover, climate, scene and automation writes were confirmed. Local WebSocket push refreshes state in ~1 s. Details in `docs/API-LOCAL.md`. |
 | **RTSP / NVR Video in Sinum** | ❌ Unsupported | Cloud API limitation | 2026-11-19 re-test: ONVIF discovery works (29 hub-LAN devices), but the target Frigate camera (`192.168.1.104`) is not visible/ONVIF; `POST parent-devices/video` with `type: generic` still returns `422 Device not found`. |
 | **Covers / Blinds from HA to Sinum** | ✅ LAB Bench | `blind_controller` Lua module | HA `cover` → Sinum `blind_controller` module (0–100%) with a Lua `target_opening` → `current_opening` mirror. The bridge auto-creates a custom device for labeled entities/devices or uses an explicit mapping. |
 | **Native Garage Gate** | ✅ LAB Bench | Virtual gate + contact sensor | Manual mapping of an HA `cover` to a native Sinum `gate` (`garage_gate`/`sliding_gate`): `full_open`/`close`/`stop`, contact-driven state and bidirectional sync. |

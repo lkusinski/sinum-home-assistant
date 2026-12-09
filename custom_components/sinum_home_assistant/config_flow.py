@@ -12,6 +12,8 @@ from homeassistant.config_entries import (
 )
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.selector import (
+    SelectSelector,
+    SelectSelectorConfig,
     TextSelector,
     TextSelectorConfig,
     TextSelectorType,
@@ -22,21 +24,30 @@ from .api import (
     SinumAuthError,
     SinumHomeAssistantClient,
     SinumHomeAssistantError,
+    SinumLocalClient,
+    normalize_local_host,
 )
 from .const import (
+    CONF_API_TOKEN,
     CONF_BRIDGE_ENABLED,
     CONF_BRIDGE_LABEL,
     CONF_BRIDGE_ROOM_ID,
+    CONF_CONNECTION_MODE,
     CONF_DEVICE_ID,
     CONF_EMAIL,
     CONF_ENABLE_SCHEDULES,
     CONF_ENABLE_SYSTEM_MODULES,
     CONF_ENABLE_WEATHER,
+    CONF_ENABLE_WTP_DIAGNOSTICS,
+    CONF_HOST,
     CONF_HUB_NAME,
     CONF_PASSWORD,
     CONF_REFRESH_TOKEN,
     CONF_SCAN_INTERVAL,
+    CONNECTION_MODE_CLOUD,
+    CONNECTION_MODE_LOCAL,
     DEFAULT_BRIDGE_LABEL,
+    DEFAULT_CONNECTION_MODE,
     DEFAULT_SCAN_INTERVAL,
     DOMAIN,
     MAX_SCAN_INTERVAL,
@@ -44,6 +55,20 @@ from .const import (
 )
 
 DEVICE_ID_EXAMPLE = "0x1234abcd0000000000000000000000"
+
+
+def _mode_schema() -> vol.Schema:
+    return vol.Schema(
+        {
+            vol.Required(
+                CONF_CONNECTION_MODE, default=DEFAULT_CONNECTION_MODE
+            ): SelectSelector(
+                SelectSelectorConfig(
+                    options=[CONNECTION_MODE_CLOUD, CONNECTION_MODE_LOCAL]
+                )
+            ),
+        }
+    )
 
 
 def _user_schema() -> vol.Schema:
@@ -57,6 +82,29 @@ def _user_schema() -> vol.Schema:
             ),
             vol.Required(CONF_DEVICE_ID): TextSelector(
                 TextSelectorConfig(type=TextSelectorType.TEXT)
+            ),
+        }
+    )
+
+
+def _local_schema() -> vol.Schema:
+    return vol.Schema(
+        {
+            vol.Required(CONF_HOST): TextSelector(
+                TextSelectorConfig(type=TextSelectorType.TEXT)
+            ),
+            vol.Required(CONF_API_TOKEN): TextSelector(
+                TextSelectorConfig(type=TextSelectorType.PASSWORD)
+            ),
+        }
+    )
+
+
+def _local_token_schema() -> vol.Schema:
+    return vol.Schema(
+        {
+            vol.Required(CONF_API_TOKEN): TextSelector(
+                TextSelectorConfig(type=TextSelectorType.PASSWORD)
             ),
         }
     )
@@ -107,7 +155,40 @@ class SinumHomeAssistantConfigFlow(ConfigFlow, domain=DOMAIN):
         info["_refresh_token"] = client.refresh_token
         return info, None
 
+    async def _validate_local(
+        self, host: str, token: str
+    ) -> tuple[dict[str, Any] | None, str | None]:
+        client = SinumLocalClient(
+            async_get_clientsession(self.hass),
+            host=host,
+            token=token,
+        )
+        try:
+            info = await client.async_get_info()
+            await client.async_get_rooms()
+        except SinumAuthError:
+            return None, "invalid_token"
+        except SinumHomeAssistantError:
+            return None, "cannot_connect"
+        return info, None
+
     async def async_step_user(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        if user_input is not None:
+            mode = str(
+                user_input.get(CONF_CONNECTION_MODE, DEFAULT_CONNECTION_MODE)
+            )
+            if mode == CONNECTION_MODE_LOCAL:
+                return await self.async_step_local()
+            return await self.async_step_cloud()
+
+        return self.async_show_form(
+            step_id="user",
+            data_schema=_mode_schema(),
+        )
+
+    async def async_step_cloud(
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
         errors: dict[str, str] = {}
@@ -131,6 +212,7 @@ class SinumHomeAssistantConfigFlow(ConfigFlow, domain=DOMAIN):
                 return self.async_create_entry(
                     title=title,
                     data={
+                        CONF_CONNECTION_MODE: CONNECTION_MODE_CLOUD,
                         CONF_EMAIL: email,
                         CONF_DEVICE_ID: device_id,
                         CONF_REFRESH_TOKEN: info["_refresh_token"],
@@ -139,8 +221,50 @@ class SinumHomeAssistantConfigFlow(ConfigFlow, domain=DOMAIN):
                 )
 
         return self.async_show_form(
-            step_id="user",
+            step_id="cloud",
             data_schema=_user_schema(),
+            errors=errors,
+            description_placeholders={"device_id_example": DEVICE_ID_EXAMPLE},
+        )
+
+    async def async_step_local(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        errors: dict[str, str] = {}
+        if user_input is not None:
+            host = str(user_input[CONF_HOST]).strip()
+            token = str(user_input[CONF_API_TOKEN]).strip()
+            info, error = await self._validate_local(host, token)
+            if error is not None:
+                errors["base"] = error
+            elif info is not None:
+                uid = str(info.get("uid") or "").lower()
+                unique_id = (
+                    f"local_{uid}"
+                    if uid
+                    else f"local_{normalize_local_host(host).lower()}"
+                )
+                await self.async_set_unique_id(unique_id)
+                self._abort_if_unique_id_configured()
+                hub_name = str(info.get("name") or "").strip()
+                title = (
+                    f"Sinum (local) - {hub_name}"
+                    if hub_name and hub_name.lower() != "sinum"
+                    else "Sinum (local)"
+                )
+                return self.async_create_entry(
+                    title=title,
+                    data={
+                        CONF_CONNECTION_MODE: CONNECTION_MODE_LOCAL,
+                        CONF_HOST: host,
+                        CONF_API_TOKEN: token,
+                        CONF_HUB_NAME: str(info.get("name") or ""),
+                    },
+                )
+
+        return self.async_show_form(
+            step_id="local",
+            data_schema=_local_schema(),
             errors=errors,
             description_placeholders={"device_id_example": DEVICE_ID_EXAMPLE},
         )
@@ -148,6 +272,12 @@ class SinumHomeAssistantConfigFlow(ConfigFlow, domain=DOMAIN):
     async def async_step_reauth(
         self, entry_data: dict[str, Any]
     ) -> ConfigFlowResult:
+        entry = self._get_reauth_entry()
+        if (
+            entry.data.get(CONF_CONNECTION_MODE, DEFAULT_CONNECTION_MODE)
+            == CONNECTION_MODE_LOCAL
+        ):
+            return await self.async_step_reauth_local()
         return await self.async_step_reauth_confirm()
 
     async def async_step_reauth_confirm(
@@ -176,6 +306,34 @@ class SinumHomeAssistantConfigFlow(ConfigFlow, domain=DOMAIN):
         return self.async_show_form(
             step_id="reauth_confirm",
             data_schema=_reauth_schema(),
+            errors=errors,
+        )
+
+    async def async_step_reauth_local(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        errors: dict[str, str] = {}
+        entry = self._get_reauth_entry()
+        if user_input is not None:
+            token = str(user_input[CONF_API_TOKEN]).strip()
+            info, error = await self._validate_local(
+                entry.data[CONF_HOST], token
+            )
+            if error is not None:
+                errors["base"] = error
+            elif info is not None:
+                return self.async_update_reload_and_abort(
+                    entry,
+                    data={
+                        **entry.data,
+                        CONF_API_TOKEN: token,
+                        CONF_HUB_NAME: str(info.get("name") or ""),
+                    },
+                )
+
+        return self.async_show_form(
+            step_id="reauth_local",
+            data_schema=_local_token_schema(),
             errors=errors,
         )
 
@@ -221,7 +379,15 @@ class SinumHomeAssistantOptionsFlow(OptionsFlow):
                     ): bool,
                     vol.Optional(
                         CONF_ENABLE_SCHEDULES,
-                        default=options.get(CONF_ENABLE_SCHEDULES, True),
+                        default=options.get(
+                            CONF_ENABLE_SCHEDULES, True
+                        ),
+                    ): bool,
+                    vol.Optional(
+                        CONF_ENABLE_WTP_DIAGNOSTICS,
+                        default=options.get(
+                            CONF_ENABLE_WTP_DIAGNOSTICS, False
+                        ),
                     ): bool,
                     vol.Optional(
                         CONF_BRIDGE_ENABLED,

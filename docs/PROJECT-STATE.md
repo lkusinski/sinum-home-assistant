@@ -11,20 +11,25 @@ planned refactor. No credentials belong in this file.
 ### Home Assistant integration
 
 - Domain: `sinum_home_assistant`
-- Manifest version: `1.9.1`
+- Manifest version: `1.13.0`
 - Source: `custom_components/sinum_home_assistant/`
-- Direction: **Sinum → Home Assistant** (cloud polling, one coordinator).
+- Direction: **Sinum → Home Assistant** with two transports: cloud polling
+  (default) and **local LAN REST** (`connection_mode: local`, host + static
+  token), one coordinator and one normalized data model.
 - Main building blocks:
-  - `api.py` — Sinum cloud client and OAuth refresh.
+  - `api.py` — cloud OAuth client and local API client
+    (`SinumLocalClient`) sharing a common endpoint mixin.
   - `coordinator.py` — 15–300 s polling (default 30 s).
   - `data.py` — normalized Sinum device groups; filters `integration_uid:
     z2m-bridge` so bridge-owned virtual devices do not come back to HA.
-  - `climate.py`, `sensor.py`, `binary_sensor.py`, `switch.py`,
-    `update.py`, `weather.py` — entity platforms.
+  - `climate.py`, `cover.py`, `sensor.py`, `binary_sensor.py`,
+    `switch.py`, `scene.py`, `update.py`, `weather.py` — entity platforms.
   - `services.py` — `set_virtual_temperature`, `refresh`.
   - `entity.py` — device hierarchy, area assignment, cleanup.
   - `bridge.py` — native async bridge: mapper, HA event bus, Sinum REST and
     STOMP/SockJS stream, echo suppression, reconciliation.
+  - `local_stream.py` — local WebSocket listener (`/api/v1/ws`) that
+    debounces coordinator refreshes on device/scene/automation events.
   - `cover_utils.py` — pure cover helpers: HA position normalization, Sinum
     blind/gate values, gate commands and the blind-controller Lua snippet.
 - Direction: **Sinum → Home Assistant** (polling) and optional bidirectional
@@ -57,8 +62,12 @@ planned refactor. No credentials belong in this file.
   It has the Generic Camera using Frigate snapshot/HTTP and RTSP.
 - **Source Z2M HA:** source of read-only Z2M/MQTT data; not modified
   by this project.
-- **Sinum:** cloud API `https://backend.prd.sinum24.com`; Home Assistant and the
-  hub operate on separate networks/locations, so the cloud API is used.
+- **Sinum:** cloud API `https://backend.prd.sinum24.com` for the target hub.
+  A separate **local lab** Home Assistant on the same LAN as a Sinum
+  service-case hub validates the local REST + WebSocket transport; cloud and
+  local entries can coexist and share the same entity/data model. Local WebSocket
+  push refreshes entities in ~1 s; native covers, scenes and automations are
+  exposed for the real lab hardware.
 - **CT310:** legacy bridge host. The systemd services are
   stopped/disabled after the integration-owned bridge went live; secrets remain
   in `/home/dev/.config/sinum-z2m.env` (600) as reference.
@@ -194,10 +203,10 @@ Runtime review from 2026-12-03: [`RUNTIME-REVIEW-2026-12-03.md`](RUNTIME-REVIEW-
 7. **Performance** — sensor coalescing and request metrics to keep cloud
    load predictable.
 
-Still blocked or out of scope: local LAN API (no route), Sinum dashboard
-widgets (API limitations), camera/NVR in Sinum (cloud limitation), and
-auto-creating a native Sinum gate (requires relay/contact associations; use a
-blind module automatically or map an existing gate manually).
+Still blocked or out of scope: Sinum dashboard widgets (API limitations),
+camera/NVR in Sinum (cloud limitation), and auto-creating a native Sinum gate
+(requires relay/contact associations; use a blind module automatically or map
+an existing gate manually). Local REST and WebSocket push are implemented.
 
 ## Refactor phases
 

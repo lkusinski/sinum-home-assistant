@@ -503,15 +503,21 @@ class SinumBridge:
         )
         started = self._health.get("started_at")
         connected = bool(self._health.get("stream_connected"))
+        stream_supported = bool(
+            getattr(self.client, "supports_stream", True)
+        )
         if not started:
             state = "disabled"
-        elif not connected or error_is_recent(self._health.get("last_error_at")):
+        elif (
+            stream_supported and not connected
+        ) or error_is_recent(self._health.get("last_error_at")):
             state = "degraded"
         else:
             state = "ok"
         return {
             "state": state,
             "stream_connected": connected,
+            "stream_supported": stream_supported,
             "mapping_count": len(self._mapping),
             "variants": dict(variants),
             "offline": offline,
@@ -544,12 +550,13 @@ class SinumBridge:
                 "waiting for the mapper"
             )
         self._subscribe_ha_states()
-        self._tasks.append(
-            self.hass.async_create_background_task(
-                self._async_sinum_stream(),
-                "sinum bridge event stream",
+        if getattr(self.client, "supports_stream", True):
+            self._tasks.append(
+                self.hass.async_create_background_task(
+                    self._async_sinum_stream(),
+                    "sinum bridge event stream",
+                )
             )
-        )
         self._tasks.append(
             self.hass.async_create_background_task(
                 self._async_reconcile_loop(),

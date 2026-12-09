@@ -53,33 +53,54 @@ password.
 The local API also exposes a WebSocket transport (`/api/v1/ws` in the
 community implementation; the official Go process exposes `/ws`) with
 `device_state_changed` events. A reconnect must trigger a full REST refresh.
+## Current status — local transport implemented (2026-12-09)
 
-## Current status on our hub
+Local transport is implemented in the integration (`connection_mode: local`,
+host + static token) and was validated against a reachable Sinum
+`sinum_lite` hub on the same LAN as a dedicated test Home Assistant.
 
-The cloud `/proxy/info` response reports the central LAN address
-`<hub-LAN-IP>`, firmware `1.25.1`, `device_type: sinum_lite`, and the `video`
-label. From the test host and from the target HA, TCP ports 80, 443, 8080 and 8000 on
-`<hub-LAN-IP>` are closed and `GET /api/v1/info` cannot connect (2026-11-12).
-The address is not reachable as a local API from the current hosts, so the local
-transport cannot be validated from this environment.
+Confirmed behaviour:
 
-**Decision:** keep the verified cloud path as the default. Do not claim local
-support until it can be probed against a reachable hub.
+- `GET /api/v1/info` is public; every other endpoint requires authentication.
+- Local login: `POST /api/v1/login` with **`username`** + `password` (the
+  `login` field was rejected on the tested firmware). The response contains
+  `session` and `refresh_token`.
+- Requests accept `Authorization: <session>` and `Authorization: Bearer
+  <token>`.
+- Static integration tokens are created in the UI under
+  **Settings → System → Integrations → Add token for integration**
+  (`POST /api/v1/settings/api-token`). On the tested firmware this token has the
+  `ROLE_API_TOKEN` role: it can read devices but `/settings/api-token` and
+  `/users` return `403`.
+- WebSocket endpoint: `ws://<host>/api/v1/ws?access_token=<token>`.
+  Implemented in the integration (`local_stream.py`); device, scene and
+  automation events trigger a debounced refresh. Measured refresh latency on
+  the lab hub is ~0.9–1.3 s (vs 30 s polling).
+- Read-only endpoints validated: `/rooms`, `/floors`, `/devices`,
+  `/devices/virtual`, `/parent-devices`, `/scenes`, `/weather`, `/schedules`,
+  `/energy-center/*`, `/lua/variables`.
+  `/maintenance-manager/status` returned `404` on the lab firmware and is
+  treated as “not available”.
+- A controlled write (`PATCH /devices/wtp/<id>`) changed a relay state and was
+  restored; polling picked up the new state on the next cycle.
+
+**Decision:** local REST is supported alongside the cloud path. Cloud remains
+the default for existing entries. Local WebSocket push is the next step.
 
 ## Recommended next steps
 
-1. Add an optional **connection mode: cloud / local** to the config and
-   options flow (host/IP + static API token), retaining cloud as the fallback.
-2. Reuse the existing normalized data model; local `/devices` groups match the
-   cloud groups closely but must be validated against a reachable hub.
-3. Add local WebSocket push as an optional transport, with exponential backoff
-   and a full REST refresh after reconnect.
-4. Add camera entities only for hub video devices using the local snapshot and
-   WebRTC endpoints; do not route arbitrary Frigate cameras through Sinum.
-5. Prefer read-only entities and explicit writes; keep administrative
+1. [x] Add a **connection mode: cloud / local** to the config flow (host/IP +
+   static API token), retaining cloud as the default.
+2. [x] Reuse the existing normalized data model; local `/devices` groups match
+   the cloud groups closely and were validated on real hardware.
+3. [x] Add local WebSocket push (`/api/v1/ws`), with exponential backoff and a
+   full REST refresh after reconnect. Implemented in 1.11.0/1.13.0; device,
+   scene and automation events refresh the coordinator (~1 s).
+4. [ ] Add camera entities only for hub video devices using the local snapshot
+   and WebRTC endpoints; do not route arbitrary Frigate cameras through Sinum.
+5. [ ] Prefer read-only entities and explicit writes; keep administrative
    endpoints (users, backup, network, reboot, firmware install) out of HA.
-6. Add contract tests from the official OpenAPI snapshots before enabling a
-   local mode.
+6. [ ] Add contract tests from the official OpenAPI snapshots.
 
 ## Licensing note
 

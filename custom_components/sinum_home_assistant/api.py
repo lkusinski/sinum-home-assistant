@@ -7,6 +7,7 @@ import json
 import time
 from collections.abc import Awaitable, Callable
 from typing import Any
+from urllib.parse import urlsplit
 
 import aiohttp
 
@@ -42,8 +43,125 @@ class SinumNotSupportedError(SinumHomeAssistantError):
     """The cloud does not expose this endpoint."""
 
 
-class SinumHomeAssistantClient:
+def normalize_local_host(host: str) -> str:
+    """Return a bare host[:port] from a user supplied host or URL."""
+
+    value = str(host or "").strip().rstrip("/")
+    if not value:
+        return ""
+    if "://" in value:
+        parsed = urlsplit(value)
+        return parsed.netloc or parsed.path
+    return value
+
+
+class _SinumClientCommon:
+    """Endpoints shared by the cloud proxy and the local API."""
+
+    supports_stream = True
+    maintenance_url = MAINTENANCE_URL
+
+    async def async_get(self, path: str) -> Any:
+        raise NotImplementedError
+
+    async def async_patch(self, path: str, payload: dict[str, Any]) -> Any:
+        raise NotImplementedError
+
+    async def async_post(self, path: str, payload: dict[str, Any]) -> Any:
+        raise NotImplementedError
+
+    async def async_get_info(self) -> dict[str, Any]:
+        data = await self.async_get("info")
+        return data.get("data", {}) if isinstance(data, dict) else {}
+
+    async def async_get_rooms(self) -> list[dict[str, Any]]:
+        data = await self.async_get("rooms")
+        value = data.get("data", []) if isinstance(data, dict) else []
+        return value if isinstance(value, list) else []
+
+    async def async_get_devices(self) -> dict[str, list[dict[str, Any]]]:
+        data = await self.async_get("devices")
+        value = data.get("data", {}) if isinstance(data, dict) else {}
+        return value if isinstance(value, dict) else {}
+
+    async def async_get_parent_devices(self) -> dict[str, list[dict[str, Any]]]:
+        data = await self.async_get("parent-devices")
+        value = data.get("data", {}) if isinstance(data, dict) else {}
+        return value if isinstance(value, dict) else {}
+
+    async def async_get_weather(self) -> dict[str, Any]:
+        data = await self.async_get("weather")
+        return data.get("data", {}) if isinstance(data, dict) else {}
+
+    async def async_get_energy_center(self) -> dict[str, Any]:
+        paths = {
+            "flow": "energy-center/flow-monitor",
+            "consumption": "energy-center/energy-consumption",
+            "production": "energy-center/energy-production",
+            "storage": "energy-center/energy-storage",
+            "prices": "energy-center/prices",
+            "associations": "energy-center/associations",
+        }
+        result: dict[str, Any] = {}
+        for key, path in paths.items():
+            try:
+                data = await self.async_get(path)
+            except SinumNotSupportedError:
+                result[key] = None
+                continue
+            except SinumHomeAssistantError:
+                result[key] = None
+                continue
+            result[key] = (
+                data.get("data") if isinstance(data, dict) else None
+            )
+        return result
+
+    async def async_get_maintenance_status(self) -> dict[str, Any]:
+        try:
+            data = await self._async_request("GET", self.maintenance_url)
+        except SinumNotSupportedError:
+            return {}
+        return data if isinstance(data, dict) else {}
+
+    async def async_get_custom_device_modules(
+        self,
+    ) -> list[dict[str, Any]]:
+        try:
+            data = await self.async_get("devices/custom-device-module")
+        except SinumNotSupportedError:
+            return []
+        value = data.get("data", []) if isinstance(data, dict) else []
+        return value if isinstance(value, list) else []
+
+    async def async_get_schedules(self) -> list[dict[str, Any]]:
+        data = await self.async_get("schedules")
+        value = data.get("data", []) if isinstance(data, dict) else []
+        return value if isinstance(value, list) else []
+
+    async def async_get_scenes(self) -> list[dict[str, Any]]:
+        data = await self.async_get("scenes")
+        value = data.get("data", []) if isinstance(data, dict) else []
+        return value if isinstance(value, list) else []
+
+    async def async_get_automations(self) -> list[dict[str, Any]]:
+        data = await self.async_get("automations")
+        value = data.get("data", []) if isinstance(data, dict) else []
+        return value if isinstance(value, list) else []
+
+    async def async_patch_device(
+        self, device_class: str, device_id: int, payload: dict[str, Any]
+    ) -> Any:
+        return await self.async_patch(
+            f"devices/{device_class}/{device_id}", payload
+        )
+
+
+class SinumHomeAssistantClient(_SinumClientCommon):
     """Cloud API client with password and refresh-token support."""
+
+    supports_stream = True
+    maintenance_url = MAINTENANCE_URL
 
     def __init__(
         self,
@@ -257,78 +375,156 @@ class SinumHomeAssistantClient:
     async def async_post(self, path: str, payload: dict[str, Any]) -> Any:
         return await self._async_request("POST", path, payload=payload)
 
-    async def async_get_info(self) -> dict[str, Any]:
-        data = await self.async_get("info")
-        return data.get("data", {}) if isinstance(data, dict) else {}
 
-    async def async_get_rooms(self) -> list[dict[str, Any]]:
-        data = await self.async_get("rooms")
-        value = data.get("data", []) if isinstance(data, dict) else []
-        return value if isinstance(value, list) else []
+class SinumLocalClient(_SinumClientCommon):
+    """Local Sinum API client using a static integration token."""
 
-    async def async_get_devices(self) -> dict[str, list[dict[str, Any]]]:
-        data = await self.async_get("devices")
-        value = data.get("data", {}) if isinstance(data, dict) else {}
-        return value if isinstance(value, dict) else {}
+    supports_stream = False
+    maintenance_url = "maintenance-manager/status"
 
-    async def async_get_parent_devices(self) -> dict[str, list[dict[str, Any]]]:
-        data = await self.async_get("parent-devices")
-        value = data.get("data", {}) if isinstance(data, dict) else {}
-        return value if isinstance(value, dict) else {}
-
-    async def async_get_weather(self) -> dict[str, Any]:
-        data = await self.async_get("weather")
-        return data.get("data", {}) if isinstance(data, dict) else {}
-
-    async def async_get_energy_center(self) -> dict[str, Any]:
-        paths = {
-            "flow": "energy-center/flow-monitor",
-            "consumption": "energy-center/energy-consumption",
-            "production": "energy-center/energy-production",
-            "storage": "energy-center/energy-storage",
-            "prices": "energy-center/prices",
-            "associations": "energy-center/associations",
-        }
-        result: dict[str, Any] = {}
-        for key, path in paths.items():
-            try:
-                data = await self.async_get(path)
-            except SinumNotSupportedError:
-                result[key] = None
-                continue
-            except SinumHomeAssistantError:
-                result[key] = None
-                continue
-            result[key] = (
-                data.get("data") if isinstance(data, dict) else None
-            )
-        return result
-
-    async def async_get_maintenance_status(self) -> dict[str, Any]:
-        try:
-            data = await self._async_request("GET", MAINTENANCE_URL)
-        except SinumNotSupportedError:
-            return {}
-        return data if isinstance(data, dict) else {}
-
-    async def async_get_custom_device_modules(
+    def __init__(
         self,
-    ) -> list[dict[str, Any]]:
-        try:
-            data = await self.async_get("devices/custom-device-module")
-        except SinumNotSupportedError:
-            return []
-        value = data.get("data", []) if isinstance(data, dict) else []
-        return value if isinstance(value, list) else []
-
-    async def async_get_schedules(self) -> list[dict[str, Any]]:
-        data = await self.async_get("schedules")
-        value = data.get("data", []) if isinstance(data, dict) else []
-        return value if isinstance(value, list) else []
-
-    async def async_patch_device(
-        self, device_class: str, device_id: int, payload: dict[str, Any]
-    ) -> Any:
-        return await self.async_patch(
-            f"devices/{device_class}/{device_id}", payload
+        session: aiohttp.ClientSession,
+        *,
+        host: str,
+        token: str,
+    ) -> None:
+        self._session = session
+        raw_host = str(host or "").strip()
+        self._host = normalize_local_host(raw_host)
+        self._scheme = (
+            "https" if raw_host.lower().startswith("https://") else "http"
         )
+        self._token = str(token or "").strip()
+        self._request_lock = asyncio.Lock()
+        self._base = f"{self._scheme}://{self._host}/api/v1"
+
+    @property
+    def host(self) -> str:
+        return self._host
+
+    @property
+    def scheme(self) -> str:
+        return self._scheme
+
+    @property
+    def websocket_url(self) -> str:
+        scheme = "wss" if self._scheme == "https" else "ws"
+        return (
+            f"{scheme}://{self._host}/api/v1/ws"
+            f"?access_token={self._token}"
+        )
+
+    @property
+    def device_id(self) -> str:
+        return self._host
+
+    @property
+    def refresh_token(self) -> None:
+        return None
+
+    @property
+    def is_local(self) -> bool:
+        return True
+
+    async def async_ensure_token(self) -> str:
+        if not self._token:
+            raise SinumAuthError("No local API token configured")
+        return self._token
+
+    async def _async_request(
+        self,
+        method: str,
+        path: str,
+        *,
+        payload: dict[str, Any] | None = None,
+        retry: bool = True,
+    ) -> Any:
+        url = (
+            path
+            if path.startswith("http")
+            else f"{self._base}/{path.lstrip('/')}"
+        )
+        attempts = REQUEST_RETRIES + 1 if retry else 1
+        token = await self.async_ensure_token()
+        async with self._request_lock:
+            last_error: SinumHomeAssistantError | None = None
+            for attempt in range(attempts):
+                headers = {
+                    "Authorization": token,
+                    "Accept": "application/json",
+                }
+                try:
+                    async with self._session.request(
+                        method,
+                        url,
+                        headers=headers,
+                        json=payload,
+                        timeout=aiohttp.ClientTimeout(total=45),
+                    ) as response:
+                        if response.status == 401:
+                            raise SinumAuthError(
+                                f"{method} {path} failed with HTTP 401"
+                            )
+                        if response.status == 429:
+                            body = (await response.text())[:120]
+                            last_error = SinumApiError(
+                                f"{method} {path} failed with HTTP 429: "
+                                f"{body}"
+                            )
+                            if attempt < attempts - 1:
+                                await asyncio.sleep(
+                                    REQUEST_RETRY_DELAY * (2**attempt)
+                                )
+                                continue
+                            raise last_error
+                        if response.status in (500, 502, 503, 504):
+                            body = (await response.text())[:120]
+                            last_error = SinumApiError(
+                                f"{method} {path} failed with HTTP "
+                                f"{response.status}: {body}"
+                            )
+                            if attempt < attempts - 1:
+                                await asyncio.sleep(
+                                    REQUEST_RETRY_DELAY * (2**attempt)
+                                )
+                                continue
+                            raise last_error
+                        if response.status in (404, 501):
+                            raise SinumNotSupportedError(path)
+                        if response.status == 304:
+                            return None
+                        if response.status >= 400:
+                            body = (await response.text())[:200]
+                            raise SinumApiError(
+                                f"{method} {path} failed with HTTP "
+                                f"{response.status}: {body}"
+                            )
+                        if response.status == 204:
+                            return None
+                        body = await response.text()
+                        if not body:
+                            return None
+                        return json.loads(body)
+                except SinumHomeAssistantError:
+                    raise
+                except (
+                    aiohttp.ClientError,
+                    TimeoutError,
+                    json.JSONDecodeError,
+                ) as err:
+                    raise SinumConnectionError(
+                        f"{method} {path} failed: {err}"
+                    ) from err
+            if last_error is not None:
+                raise last_error
+        return None
+
+    async def async_get(self, path: str) -> Any:
+        return await self._async_request("GET", path)
+
+    async def async_patch(self, path: str, payload: dict[str, Any]) -> Any:
+        return await self._async_request("PATCH", path, payload=payload)
+
+    async def async_post(self, path: str, payload: dict[str, Any]) -> Any:
+        return await self._async_request("POST", path, payload=payload)

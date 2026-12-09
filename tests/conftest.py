@@ -17,7 +17,9 @@ if "homeassistant" not in sys.modules:
     class Platform:
         BINARY_SENSOR = "binary_sensor"
         CLIMATE = "climate"
+        COVER = "cover"
         LIGHT = "light"
+        SCENE = "scene"
         SENSOR = "sensor"
         SWITCH = "switch"
         UPDATE = "update"

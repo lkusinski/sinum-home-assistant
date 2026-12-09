@@ -20,10 +20,18 @@ CONF_PASSWORD = "password"
 CONF_DEVICE_ID = "device_id"
 CONF_REFRESH_TOKEN = "refresh_token"
 CONF_HUB_NAME = "hub_name"
+CONF_CONNECTION_MODE = "connection_mode"
+CONF_HOST = "host"
+CONF_API_TOKEN = "api_token"
+
+CONNECTION_MODE_CLOUD = "cloud"
+CONNECTION_MODE_LOCAL = "local"
+DEFAULT_CONNECTION_MODE = CONNECTION_MODE_CLOUD
 CONF_SCAN_INTERVAL = "scan_interval"
 CONF_ENABLE_WEATHER = "enable_weather"
 CONF_ENABLE_SYSTEM_MODULES = "enable_system_modules"
 CONF_ENABLE_SCHEDULES = "enable_schedules"
+CONF_ENABLE_WTP_DIAGNOSTICS = "enable_wtp_diagnostics"
 CONF_BRIDGE_ENABLED = "bridge_enabled"
 CONF_BRIDGE_LABEL = "bridge_label"
 CONF_BRIDGE_ROOM_ID = "bridge_room_id"
@@ -36,7 +44,9 @@ MAX_SCAN_INTERVAL = 300
 PLATFORMS: tuple[Platform, ...] = (
     Platform.BINARY_SENSOR,
     Platform.CLIMATE,
+    Platform.COVER,
     Platform.LIGHT,
+    Platform.SCENE,
     Platform.SENSOR,
     Platform.SWITCH,
     Platform.UPDATE,

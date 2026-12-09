@@ -887,6 +887,40 @@ async def async_setup_entry(
                 )
             )
 
+        if coordinator.enable_wtp_diagnostics and device.get("signal") is not None:
+            entities.append(
+                SinumDeviceSensor(
+                    coordinator,
+                    info,
+                    f"wtp_{device_id}_signal",
+                    device_id,
+                    "wtp",
+                    SIGNAL,
+                    lambda d: d.get("signal"),
+                    state_class=SensorStateClass.MEASUREMENT,
+                    unit=PERCENTAGE,
+                    icon="mdi:wifi",
+                    entity_category=EntityCategory.DIAGNOSTIC,
+                    precision=0,
+                )
+            )
+        if coordinator.enable_wtp_diagnostics and device.get("battery") is not None:
+            entities.append(
+                SinumDeviceSensor(
+                    coordinator,
+                    info,
+                    f"wtp_{device_id}_battery",
+                    device_id,
+                    "wtp",
+                    BATTERY,
+                    lambda d: d.get("battery"),
+                    device_class=SensorDeviceClass.BATTERY,
+                    state_class=SensorStateClass.MEASUREMENT,
+                    unit=PERCENTAGE,
+                    entity_category=EntityCategory.DIAGNOSTIC,
+                    precision=0,
+                )
+            )
 
     for group, group_devices in data.device_groups.items():
         if group in ("wtp", "system_module"):

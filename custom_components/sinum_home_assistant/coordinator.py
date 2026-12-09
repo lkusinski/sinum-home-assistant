@@ -23,6 +23,7 @@ from .const import (
     CONF_ENABLE_SCHEDULES,
     CONF_ENABLE_SYSTEM_MODULES,
     CONF_ENABLE_WEATHER,
+    CONF_ENABLE_WTP_DIAGNOSTICS,
     CONF_SCAN_INTERVAL,
     DEFAULT_SCAN_INTERVAL,
     DOMAIN,
@@ -52,6 +53,9 @@ class SinumHomeAssistantCoordinator(DataUpdateCoordinator[SinumHomeAssistantData
         )
         self.enable_schedules = bool(
             self.options.get(CONF_ENABLE_SCHEDULES, True)
+        )
+        self.enable_wtp_diagnostics = bool(
+            self.options.get(CONF_ENABLE_WTP_DIAGNOSTICS, False)
         )
         self._info: dict[str, Any] = {}
         self._info_at = 0.0
@@ -148,6 +152,24 @@ class SinumHomeAssistantCoordinator(DataUpdateCoordinator[SinumHomeAssistantData
                 raise ConfigEntryAuthFailed(str(err)) from err
             except SinumHomeAssistantError as err:
                 _LOGGER.debug("Sinum schedules unavailable: %s", err)
+        scenes: list[dict[str, Any]] = []
+        try:
+            scenes = await self.client.async_get_scenes()
+        except SinumNotSupportedError:
+            scenes = []
+        except SinumAuthError as err:
+            raise ConfigEntryAuthFailed(str(err)) from err
+        except SinumHomeAssistantError as err:
+            _LOGGER.debug("Sinum scenes unavailable: %s", err)
+        automations: list[dict[str, Any]] = []
+        try:
+            automations = await self.client.async_get_automations()
+        except SinumNotSupportedError:
+            automations = []
+        except SinumAuthError as err:
+            raise ConfigEntryAuthFailed(str(err)) from err
+        except SinumHomeAssistantError as err:
+            _LOGGER.debug("Sinum automations unavailable: %s", err)
         maintenance: dict[str, Any] = {}
         try:
             maintenance = await self.client.async_get_maintenance_status()
@@ -178,6 +200,8 @@ class SinumHomeAssistantCoordinator(DataUpdateCoordinator[SinumHomeAssistantData
             custom_modules=modules,
             weather=weather,
             schedules=schedules,
+            scenes=scenes,
+            automations=automations,
             maintenance=maintenance,
             energy_center=energy_center,
         )
@@ -189,6 +213,11 @@ class SinumHomeAssistantCoordinator(DataUpdateCoordinator[SinumHomeAssistantData
                 (f"parent:{group}", parent_id) for parent_id in items
             )
         keys.update(("schedule", schedule_id) for schedule_id in data.schedules)
+        keys.update(("scene", scene_id) for scene_id in data.scenes)
+        keys.update(
+            ("automation", automation_id)
+            for automation_id in data.automations
+        )
         keys.update(
             ("custom_module", module_id)
             for module_id in data.custom_modules

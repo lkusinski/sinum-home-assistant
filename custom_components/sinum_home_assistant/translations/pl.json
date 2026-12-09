@@ -3,11 +3,26 @@
     "step": {
       "user": {
         "title": "Połącz z Sinum",
+        "description": "Wybierz sposób połączenia z centralą Sinum. Chmura używa konta Sinum; tryb lokalny łączy się bezpośrednio z centralą w sieci LAN przez token integracji.",
+        "data": {
+          "connection_mode": "Tryb połączenia"
+        }
+      },
+      "cloud": {
+        "title": "Połączenie przez chmurę Sinum",
         "description": "Zaloguj się kontem Sinum, do którego należy centrala. Cloud device ID to `uid` widoczny w aplikacji Sinum lub w ustawieniach centrali, np. `{device_id_example}`.",
         "data": {
           "email": "E-mail",
           "password": "Hasło",
           "device_id": "Cloud device ID"
+        }
+      },
+      "local": {
+        "title": "Połączenie lokalne",
+        "description": "Podaj adres centrali w LAN i statyczny token integracji z Sinum: Ustawienia -> System -> Integracje -> Dodaj token integracji.",
+        "data": {
+          "host": "Adres centrali (IP lub host)",
+          "api_token": "Token API integracji"
         }
       },
       "reauth_confirm": {
@@ -16,10 +31,18 @@
         "data": {
           "password": "Hasło"
         }
+      },
+      "reauth_local": {
+        "title": "Ponowne uwierzytelnienie lokalne",
+        "description": "Token API wygasł lub został unieważniony. Podaj nowy token integracji dla tej centrali.",
+        "data": {
+          "api_token": "Token API integracji"
+        }
       }
     },
     "error": {
       "invalid_auth": "Nieprawidłowy e-mail lub hasło.",
+      "invalid_token": "Nieprawidłowy lokalny token API.",
       "invalid_device_id": "Cloud device ID nie pasuje do tego konta lub centrali.",
       "cannot_connect": "Nie można połączyć się z Sinum."
     },
@@ -32,7 +55,7 @@
     "step": {
       "init": {
         "title": "Sinum Home Assistant",
-        "description": "Polling chmury jest oszczędny. Pogoda dodaje jedno zapytanie na cykl; moduły systemowe dodają encje diagnostyczne.",
+        "description": "Polling jest oszczędny. Pogoda dodaje jedno zapytanie na cykl; moduły systemowe dodają encje diagnostyczne.",
         "data": {
           "scan_interval": "Interwał odpytywania (sekundy)",
           "enable_weather": "Włącz pogodę i prognozę",
@@ -40,7 +63,8 @@
           "enable_schedules": "Włącz harmonogramy",
           "bridge_enabled": "Eksponuj wybrane urządzenia HA do Sinum",
           "bridge_label": "Etykieta wyboru w HA",
-          "bridge_room_id": "Docelowy pokój Sinum (0 = domyślny)"
+          "bridge_room_id": "Docelowy pokój Sinum (0 = domyślny)",
+          "enable_wtp_diagnostics": "Włącz diagnostykę baterii/sygnału WTP"
         }
       }
     }

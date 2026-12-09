@@ -39,6 +39,8 @@ class SinumHomeAssistantData:
     system_modules: dict[int, dict[str, Any]] = field(default_factory=dict)
     custom_modules: dict[int, dict[str, Any]] = field(default_factory=dict)
     schedules: dict[int, dict[str, Any]] = field(default_factory=dict)
+    scenes: dict[int, dict[str, Any]] = field(default_factory=dict)
+    automations: dict[int, dict[str, Any]] = field(default_factory=dict)
     weather: dict[str, Any] | None = None
     maintenance: dict[str, Any] = field(default_factory=dict)
     energy_center: dict[str, Any] = field(default_factory=dict)
@@ -96,6 +98,8 @@ def build_data(
     devices: dict[str, list[dict[str, Any]]],
     weather: dict[str, Any] | None,
     schedules: list[dict[str, Any]] | None = None,
+    scenes: list[dict[str, Any]] | None = None,
+    automations: list[dict[str, Any]] | None = None,
     custom_modules: list[dict[str, Any]] | None = None,
     maintenance: dict[str, Any] | None = None,
     energy_center: dict[str, Any] | None = None,
@@ -150,6 +154,8 @@ def build_data(
     data.virtual = data.device_groups.get("virtual", {})
     data.system_modules = data.device_groups.get("system_module", {})
     data.schedules = _index(schedules or [])
+    data.scenes = _index(scenes or [])
+    data.automations = _index(automations or [])
 
     modules = _index(custom_modules or [])
     for module_id, module in modules.items():
