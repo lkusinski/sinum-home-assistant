@@ -137,22 +137,38 @@ class SinumLocalStream:
             return
         events = payload if isinstance(payload, list) else [payload]
         refresh = False
+        bridge_relevant = False
         for event in events:
             if not isinstance(event, dict):
                 continue
             data = event.get("data")
             if isinstance(data, dict):
                 event_type = data.get("type")
+                event_payload = data.get("payload")
             else:
                 event_type = event.get("type")
+                event_payload = event.get("payload")
             if event_type in REFRESH_EVENTS:
                 refresh = True
                 self.last_event = str(event_type)
                 self.last_event_at = datetime.now(UTC).isoformat(
                     timespec="seconds"
                 )
+            if event_type == "custom_device_element_state_changed":
+                bridge_relevant = True
+            elif (
+                event_type == "device_state_changed"
+                and isinstance(event_payload, dict)
+                and event_payload.get("class")
+                in ("custom_device_module", "virtual")
+            ):
+                bridge_relevant = True
         if refresh:
             self._schedule_refresh()
+        if bridge_relevant:
+            bridge = getattr(self._coordinator, "bridge", None)
+            if bridge is not None:
+                bridge.async_schedule_reconcile()
 
     def _schedule_refresh(self) -> None:
         if self._refresh_task is not None and not self._refresh_task.done():

@@ -11,7 +11,7 @@ planned refactor. No credentials belong in this file.
 ### Home Assistant integration
 
 - Domain: `sinum_home_assistant`
-- Manifest version: `1.13.0`
+- Manifest version: `1.13.1`
 - Source: `custom_components/sinum_home_assistant/`
 - Direction: **Sinum → Home Assistant** with two transports: cloud polling
   (default) and **local LAN REST** (`connection_mode: local`, host + static

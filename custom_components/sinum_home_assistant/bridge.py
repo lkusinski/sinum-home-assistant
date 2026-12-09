@@ -264,7 +264,7 @@ def _ha_light_values(state: State) -> dict[str, Any]:
     brightness = attrs.get("brightness")
     rgb = attrs.get("rgb_color")
     color = None
-    if isinstance(rgb, list) and len(rgb) == 3:
+    if isinstance(rgb, (list, tuple)) and len(rgb) == 3:
         color = "#{:02x}{:02x}{:02x}".format(*[int(value) for value in rgb])
     return {
         "state": state.state == "on",
@@ -485,6 +485,9 @@ class SinumBridge:
         self._unsub_state = None
         self._ws: aiohttp.ClientWebSocketResponse | None = None
         self._lock = asyncio.Lock()
+        self._reconcile_task: asyncio.Task[Any] | None = None
+        self._reconcile_busy = False
+        self._reconcile_pending = False
 
     @staticmethod
     def _now() -> str:
@@ -585,6 +588,13 @@ class SinumBridge:
         if self._ws is not None and not self._ws.closed:
             await self._ws.close()
             self._ws = None
+        if self._reconcile_task is not None:
+            self._reconcile_task.cancel()
+            try:
+                await self._reconcile_task
+            except asyncio.CancelledError:
+                pass
+            self._reconcile_task = None
         for task in self._tasks:
             task.cancel()
         if self._tasks:
@@ -927,10 +937,7 @@ class SinumBridge:
             )
         if not desired["state"]:
             return
-        if desired["brightness"] is not None and (
-            old_dict is None
-            or old_dict.get("brightness") != desired["brightness"]
-        ):
+        if desired["brightness"] is not None:
             await self._async_element(
                 device_id,
                 element,
@@ -940,10 +947,6 @@ class SinumBridge:
         if (
             desired.get("color_mode") in ("color_temp", "temperature")
             and desired.get("temperature") is not None
-            and (
-                old_dict is None
-                or old_dict.get("temperature") != desired["temperature"]
-            )
         ):
             await self._async_element(
                 device_id,
@@ -952,12 +955,9 @@ class SinumBridge:
                 {"set_temperature": desired["temperature"]},
             )
         elif (
-            desired.get("color_mode") in ("rgb", "xy")
+            desired.get("color_mode")
+            in ("rgb", "xy", "hs", "rgbw", "rgbww")
             and desired.get("color") is not None
-            and (
-                old_dict is None
-                or old_dict.get("color") != desired["color"]
-            )
         ):
             await self._async_element(
                 device_id,
@@ -1518,6 +1518,42 @@ class SinumBridge:
             )
 
     async def _async_reconcile(self) -> None:
+        """Run one reconciliation cycle, coalescing local event triggers."""
+        if self._reconcile_busy:
+            return
+        self._reconcile_busy = True
+        try:
+            await self._async_reconcile_inner()
+        finally:
+            self._reconcile_busy = False
+
+    def async_schedule_reconcile(self) -> None:
+        """Schedule a quick reconcile after a local Sinum event."""
+        if self._reconcile_task is not None and not self._reconcile_task.done():
+            self._reconcile_pending = True
+            return
+        self._reconcile_task = self.hass.async_create_task(
+            self._async_reconcile_soon()
+        )
+
+    async def _async_reconcile_soon(self) -> None:
+        try:
+            await asyncio.sleep(0.3)
+            await self._async_reconcile()
+        except asyncio.CancelledError:
+            raise
+        except Exception as err:  # noqa: BLE001
+            _LOGGER.debug(
+                "Sinum bridge local reconcile failed: %s", err
+            )
+        finally:
+            if self._reconcile_pending:
+                self._reconcile_pending = False
+                self._reconcile_task = self.hass.async_create_task(
+                    self._async_reconcile_soon()
+                )
+
+    async def _async_reconcile_inner(self) -> None:
         self._health["last_reconcile"] = self._now()
         if time.monotonic() - self._last_map >= 60:
             self._last_map = time.monotonic()
@@ -1578,6 +1614,11 @@ class SinumBridge:
                         current = bool(
                             (device.get("variant_device") or {}).get("state")
                         )
+                    if time.monotonic() < self._relay_echo_until.get(
+                        entity_id, 0.0
+                    ):
+                        self._sinum_last[entity_id] = current
+                        continue
                     if entity_id not in self._sinum_last:
                         self._sinum_last[entity_id] = current
                         continue
@@ -1590,6 +1631,11 @@ class SinumBridge:
                 elif variant == "light":
                     current = _sinum_light_values(device)
                     if current is None:
+                        continue
+                    if time.monotonic() < self._light_echo_until.get(
+                        entity_id, 0.0
+                    ):
+                        self._sinum_last[entity_id] = current
                         continue
                     if entity_id not in self._sinum_last:
                         self._sinum_last[entity_id] = current
@@ -1672,6 +1718,13 @@ class SinumBridge:
             return _with_availability_lua(payload)
         if variant == "light":
             values = _ha_light_values(state)
+            payload["variant"] = "generic"
+            color_mode = (
+                "temperature"
+                if values.get("color_mode")
+                in ("color_temp", "temperature", "color_temp_kelvin")
+                else "rgb"
+            )
             element_uuid = str(uuid.uuid4())
             row_uuid = str(uuid.uuid4())
             cell_uuid = str(uuid.uuid4())
@@ -1685,9 +1738,7 @@ class SinumBridge:
                     "state": values["state"],
                     "brightness": values["brightness"] or 0,
                     "color": values["color"] or "#ffffff",
-                    "color_mode": "temperature"
-                    if values.get("color_mode") in ("color_temp", "temperature")
-                    else values.get("color_mode") or "temperature",
+                    "color_mode": color_mode,
                     "temperature": values.get("temperature") or 3000,
                     "available_color_modes": ["temperature", "rgb"],
                     "on_state_change": "onLightState",

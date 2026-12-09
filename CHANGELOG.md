@@ -2,6 +2,25 @@
 
 All notable changes to this project will be documented in this file.
 
+## 1.13.1 — 2026-12-09
+
+- Fix bridge light creation on local hubs: custom light devices now use
+  `variant: generic` and normalize HA color modes (`rgbww`, `rgbw`, `hs`, `xy`,
+  `rgb`) to Sinum `rgb`/`temperature`. This removes HTTP 422 errors for RGBWW
+  lights.
+- Accept `rgb_color` as both a list and a tuple (HA often stores it as a
+  tuple), so HA→Sinum color updates work for those lights.
+- Send brightness and color for an on light without comparing against a cached
+  HA value, so the Sinum element converges even after a missed intermediate
+  state.
+- Use local WebSocket events to wake the bridge reconcile loop. Mapped devices
+  now receive Sinum→HA changes in about a second instead of waiting for the
+  60 s reconcile cycle.
+- Coalesce reconcile requests and queue another pass when an event arrives
+  during a running reconcile.
+- Respect the relay/light echo windows in the reconcile loop so a local push
+  reconcile cannot revert the bridge's own HA→Sinum writes.
+
 ## 1.13.0 — 2026-12-09
 
 - Expose native Sinum **scenes** as Home Assistant `scene` entities. Activating
