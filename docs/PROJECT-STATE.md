@@ -11,7 +11,7 @@ planned refactor. No credentials belong in this file.
 ### Home Assistant integration
 
 - Domain: `sinum_home_assistant`
-- Manifest version: `1.13.1`
+- Manifest version: `1.14.0`
 - Source: `custom_components/sinum_home_assistant/`
 - Direction: **Sinum → Home Assistant** with two transports: cloud polling
   (default) and **local LAN REST** (`connection_mode: local`, host + static
@@ -22,8 +22,10 @@ planned refactor. No credentials belong in this file.
   - `coordinator.py` — 15–300 s polling (default 30 s).
   - `data.py` — normalized Sinum device groups; filters `integration_uid:
     z2m-bridge` so bridge-owned virtual devices do not come back to HA.
-  - `climate.py`, `cover.py`, `sensor.py`, `binary_sensor.py`,
-    `switch.py`, `scene.py`, `update.py`, `weather.py` — entity platforms.
+  - `climate.py`, `cover.py`, `camera.py`, `sensor.py`,
+    `binary_sensor.py`, `switch.py`, `scene.py`, `update.py`, `weather.py` —
+    entity platforms.
+  - `camera_utils.py` — pure camera stream URL and snapshot helpers.
   - `services.py` — `set_virtual_temperature`, `refresh`.
   - `entity.py` — device hierarchy, area assignment, cleanup.
   - `bridge.py` — native async bridge: mapper, HA event bus, Sinum REST and
@@ -176,10 +178,13 @@ Read-only probing of the cloud API and the current target runtime:
   `sliding_gate`) can be mapped manually with `full_open`/`close`/`stop` and a
   contact sensor. Both directions were tested live on the LAB bench, including
   auto-creation for entity/device labels and an end-to-end virtual garage gate.
-- **Cameras (2026-11-19):** ONVIF discovery through the cloud proxy works and
-  found 29 hub-LAN devices, but the target Frigate camera is not visible or
-  ONVIF. `POST parent-devices/video` with `type: generic` still returns
-  `422 Device not found`, so a virtual HA camera remains blocked.
+- **Cameras (2026-12-09):** local API supports adding a generic RTSP video
+  parent (`POST parent-devices/video`, `video_type=rtsp`, `url` as a path).
+  Integration 1.14.0 exposes Sinum `video`/`ip_camera` devices as HA `camera`
+  entities (base64 snapshot + RTSP stream). Lab test with a production Frigate
+  camera: main HEVC 2560×1920 snapshot failed on the hub, the HEVC 640×360
+  substream (`/kamera_230_sub`) works; ONVIF discovery found no ONVIF devices.
+  The cloud path remains limited (ONVIF not visible, generic parent rejected).
 
 ### Next priorities
 
@@ -204,7 +209,7 @@ Runtime review from 2026-12-03: [`RUNTIME-REVIEW-2026-12-03.md`](RUNTIME-REVIEW-
    load predictable.
 
 Still blocked or out of scope: Sinum dashboard widgets (API limitations),
-camera/NVR in Sinum (cloud limitation), and auto-creating a native Sinum gate
+camera/NVR in Sinum over the cloud (local RTSP works), and auto-creating a native Sinum gate
 (requires relay/contact associations; use a blind module automatically or map
 an existing gate manually). Local REST and WebSocket push are implemented.
 

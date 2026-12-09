@@ -2,6 +2,18 @@
 
 All notable changes to this project will be documented in this file.
 
+## 1.14.0 — 2026-12-09
+
+- Expose Sinum `video`/`ip_camera` devices as Home Assistant `camera`
+  entities. Snapshots use `GET /devices/video/{id}/snapshot` (base64 JPEG
+  payload); the stream source is built from `ip`/`port`/`url` for HA's stream
+  component.
+- Works for both cloud and local transports.
+- Validated with a production Frigate camera added to the lab hub: the main
+  HEVC stream snapshot failed on the hub, while the HEVC substream
+  (`/kamera_230_sub`) works.
+- Add pure camera helper tests (stream URL building and snapshot decoding).
+
 ## 1.13.1 — 2026-12-09
 
 - Fix bridge light creation on local hubs: custom light devices now use

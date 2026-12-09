@@ -43,6 +43,7 @@ MAX_SCAN_INTERVAL = 300
 
 PLATFORMS: tuple[Platform, ...] = (
     Platform.BINARY_SENSOR,
+    Platform.CAMERA,
     Platform.CLIMATE,
     Platform.COVER,
     Platform.LIGHT,

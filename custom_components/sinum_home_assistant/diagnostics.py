@@ -86,6 +86,7 @@ async def async_get_config_entry_diagnostics(
                 for key, value in data.energy_center.items()
             },
             "custom_modules": len(data.custom_modules),
+            "cameras": len(data.device_groups.get("video", {})),
             "custom_module_types": {
                 module_type: sum(
                     1

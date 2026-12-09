@@ -77,12 +77,35 @@ conclusion: a virtual camera from Home Assistant cannot be added through this
 cloud API. The practical path remains a real ONVIF camera on the hub LAN (with
 credentials) or a supported P6S-compatible NVR.
 
+## Re-test — 2026-12-09 (local API + camera platform)
+
+The local API became reachable from a dedicated lab Home Assistant on the same
+LAN as a Sinum service-case hub. A production Frigate camera was added to the
+hub for a read-only test (no other home devices).
+
+| Check | Result |
+|---|---|
+| `POST /api/v1/parent-devices/video` (`video_type: rtsp`, `url: /kamera_230_sub`, `port: 8554`) | HTTP 200; video id 1, parent id 1, status `online` |
+| `url` field format | **path** only (e.g. `/kamera_230_sub`); a full `rtsp://...` is rejected (422) |
+| `GET /api/v1/devices/video/1/snapshot` (main HEVC 2560×1920) | HTTP 500 (`exit status 1`) |
+| `GET /api/v1/devices/video/1/snapshot` (substream HEVC 640×360) | HTTP 200, base64 JPEG |
+| `GET /api/v1/devices/video/onvif/discover` | 37 LAN devices, **0 ONVIF** |
+| Integration 1.14.0 `camera.kamera_230_prod` snapshot | HTTP 200, `image/jpeg` |
+| Integration 1.14.0 `camera/stream` (HLS) | HTTP 200, `master_playlist.m3u8` |
+| Generic Camera `camera.kamera_230_frigate` (direct Frigate) | snapshot 200, HLS 200 |
+
+The main HEVC stream snapshot failed on the hub, while the HEVC substream works.
+The integration now exposes Sinum `video`/`ip_camera` devices as HA `camera`
+entities (base64 snapshot + RTSP `stream_source`).
+
 ## Conclusion
 
 - The target HA camera (Frigate snapshot + RTSP) works correctly and is safe for
   read-only use.
-- The camera cannot be imported into Sinum through the current cloud API.
-- Adding a Sinum camera entity would require either:
-  1. a reachable local API and a configured hub video device, or
-  2. a supported RTSP/NVR path on the hub (not a generic virtual camera).
-- The existing target HA camera should remain the primary HA camera.
+- The camera cannot be imported into Sinum through the **cloud** API.
+- Over the **local** API, a generic RTSP video parent can be added with
+  `video_type: rtsp` and a path (`url`); integration 1.14.0 exposes it as a HA
+  `camera` (snapshot + RTSP/HLS). This was validated with a production Frigate
+  camera on a lab hub (substream works; main HEVC snapshot fails).
+- Cloud remains limited to ONVIF/P6S paths; local REST is the practical route
+  for a normal RTSP camera.
