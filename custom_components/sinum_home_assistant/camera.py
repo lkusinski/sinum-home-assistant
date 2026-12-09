@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import inspect
 from typing import Any
 
 from homeassistant.components.camera import Camera, CameraEntityFeature
@@ -15,6 +16,10 @@ from .coordinator import SinumHomeAssistantCoordinator
 from .entity import SinumDeviceEntity, generic_device_info
 
 PARALLEL_UPDATES = 0
+
+_ASYNC_STREAM_SOURCE = inspect.iscoroutinefunction(
+    getattr(Camera, "stream_source", None)
+)
 
 
 class SinumCamera(SinumDeviceEntity, Camera):
@@ -37,8 +42,16 @@ class SinumCamera(SinumDeviceEntity, Camera):
         self._attr_brand = "Sinum"
         self._attr_model = "IP camera"
 
-    async def stream_source(self) -> str | None:
-        return video_stream_source(self._device())
+    if _ASYNC_STREAM_SOURCE:
+
+        async def stream_source(self) -> str | None:
+            return video_stream_source(self._device())
+
+    else:
+
+        @property
+        def stream_source(self) -> str | None:
+            return video_stream_source(self._device())
 
     async def async_camera_image(
         self, width: int | None = None, height: int | None = None

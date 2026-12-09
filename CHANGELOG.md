@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## 1.14.1 — 2026-12-09
+
+- Make the camera `stream_source` compatible with both Home Assistant variants:
+  a property (older camera entity) and an async method (2026.12 WebRTC
+  provider). This keeps camera entities working across Core versions.
+
 ## 1.14.0 — 2026-12-09
 
 - Expose Sinum `video`/`ip_camera` devices as Home Assistant `camera`
