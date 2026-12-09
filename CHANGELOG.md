@@ -2,6 +2,16 @@
 
 All notable changes to this project will be documented in this file.
 
+## 1.15.0 — 2026-12-09
+
+- Expose Sinum **virtual wickets** as Home Assistant `lock` entities:
+  `lock`/`unlock` commands, `locked`/`closed`/`unlocked`/`open` state mapping,
+  and `unlock_duration`/associations attributes.
+- Remove stale `virtual_*` entities when a virtual device disappears; virtual
+  device model/name now follows thermostat/gate/wicket.
+- Verified on the lab with a virtual wicket (locked → unlocked → locked) and
+  cleanup after deleting it.
+
 ## 1.14.3 — 2026-12-09
 
 - For custom **RGB** modules, send the brightness command after color and

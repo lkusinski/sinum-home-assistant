@@ -183,11 +183,17 @@ def virtual_device_info(
 ) -> DeviceInfo:
     device_id = int(device["id"])
     room = _room(data, device)
+    device_type = str(device.get("type") or "")
+    model = {
+        "thermostat": "Virtual Thermostat",
+        "gate": "Virtual Gate",
+        "wicket": "Virtual Wicket",
+    }.get(device_type, "Virtual Device")
     return DeviceInfo(
         identifiers={(DOMAIN, f"{entry_id}_virtual_{device_id}")},
-        name=str(device.get("name") or f"Thermostat {device_id}").strip(),
+        name=str(device.get("name") or f"{model} {device_id}").strip(),
         manufacturer=MANUFACTURER,
-        model="Virtual Thermostat",
+        model=model,
         suggested_area=room,
         via_device_id=data.hub_device_id,
     )
@@ -436,6 +442,21 @@ def async_remove_deprecated_entities(
             obsolete.add(f"{entry.entry_id}_system_module_{device_id}_ip")
 
     registry = er.async_get(hass)
+    valid_virtual = set(data.virtual)
+    virtual_prefix = f"{entry.entry_id}_virtual_"
+    for entity in list(registry.entities.values()):
+        if entity.config_entry_id != entry.entry_id:
+            continue
+        unique_id = entity.unique_id or ""
+        if not unique_id.startswith(virtual_prefix):
+            continue
+        head = unique_id[len(virtual_prefix) :].split("_", 1)[0]
+        try:
+            virtual_id = int(head)
+        except ValueError:
+            continue
+        if virtual_id not in valid_virtual:
+            obsolete.add(unique_id)
     valid_modules = set(data.custom_modules)
     module_prefixes = (
         f"{entry.entry_id}_custom_module_",
