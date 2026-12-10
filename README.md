@@ -102,6 +102,8 @@ Poniższa macierz przedstawia rzeczywisty, rzetelny stan wdrożenia — bez kolo
 | **Energy Center → HA** | ✅ LAB Bench | Chmura Sinum | PV/sieć/budynek/bateria, SOC, zużycie/produkcja dziś i total, eksport, magazyn, waluta. |
 | **Bridge health** | ✅ LAB Bench | Wdrożenie docelowe | Diagnostyczny sensor `ok`/`degraded`/`disabled` z licznikami, offline, eventami i błędem. |
 | **Klimatyzator (moduł AC → HA)** | ✅ LAB Bench | Moduł AC 1 (LAB) | Tryby off/auto/cool/heat/fan/dry, nastawa, prędkość wentylatora; testowo sterowany z HA. |
+| **Alarm Satel (`alarm_control_panel`)** | 🧪 Mock LAB | Wirtualne `alarm_zone` | Stany armed/disarmed/triggered, arm/disarm z PIN; test end-to-end na mocku (brak fizycznej Satel). |
+| **Fan coil (`fan`)** | 🧪 Mock LAB | Wirtualny `fan_coil` SBus | Stan/bieg, turn_on/off, boost; test end-to-end na mocku (brak fizycznego fan coila). |
 | **Most pompy ciepła (heat_pump)** | ✅ LAB Bench | Moduł heat_pump + zdalny climate | `enabled` i temperatura zadana w obie strony; test na module LAB. |
 | **Status prac serwisowych Sinum** | ✅ LAB Bench | Chmura Sinum | `binary_sensor` `Prace serwisowe` z `serviceStatus`, `from`, `to`, `message`. |
 | **Wszystkie 11 kontrolek UI Sinum** | 🧪 LAB Bench | Wirtualna centrala / LAB | `text`, `switcher`, `progress_bar`, `slider`, `button`, `combo_box`, `device_selector`, `schedule_selector`, `time_picker`, `date_picker`, `color_picker`. |
@@ -242,6 +244,8 @@ W dowolnym momencie możesz zmienić ustawienia integracji w **Ustawienia → Ur
 
 Integracja udostępnia następujące platformy:
 
+- **`alarm_control_panel`**: Strefy alarmowe Satel — stan armed/disarmed/triggered, uzbrajanie (PIN) i rozbrajanie.
+- **`fan`**: Fan coile SBus/WTP — stan i bieg; SBus obsługuje turn_on/turn_off/boost, WTP jest read-only.
 - **`climate`**: Termostaty pokojowe Sinum oraz regulatory WTP.
   - Sterowanie temperaturą zadaną (krok 0.5 °C).
   - Odczyt temperatury bieżącej.

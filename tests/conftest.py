@@ -15,12 +15,14 @@ if "homeassistant" not in sys.modules:
     const = types.ModuleType("homeassistant.const")
 
     class Platform:
+        ALARM_CONTROL_PANEL = "alarm_control_panel"
         BINARY_SENSOR = "binary_sensor"
         BUTTON = "button"
         CAMERA = "camera"
         CLIMATE = "climate"
         COVER = "cover"
         EVENT = "event"
+        FAN = "fan"
         LIGHT = "light"
         LOCK = "lock"
         NUMBER = "number"

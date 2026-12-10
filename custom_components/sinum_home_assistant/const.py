@@ -44,12 +44,14 @@ MIN_SCAN_INTERVAL = 15
 MAX_SCAN_INTERVAL = 300
 
 PLATFORMS: tuple[Platform, ...] = (
+    Platform.ALARM_CONTROL_PANEL,
     Platform.BINARY_SENSOR,
     Platform.BUTTON,
     Platform.CAMERA,
     Platform.CLIMATE,
     Platform.COVER,
     Platform.EVENT,
+    Platform.FAN,
     Platform.LIGHT,
     Platform.LOCK,
     Platform.NUMBER,

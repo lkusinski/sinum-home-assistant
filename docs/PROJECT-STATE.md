@@ -8,6 +8,8 @@ planned refactor. No credentials belong in this file.
 
 ## Current state (2026-12-10)
 
+- Released **1.25.0**: alarm zones (`alarm_control_panel`) and fan coils
+  (`fan`) with virtual mock-hub tests. 41 tests.
 - Released **1.24.0**: local bridge consumes `/api/v1/ws` for Sinum→HA
   relay/light/blind/custom-module updates; reconfigure flow changes transport
   without deleting the entry. 41 tests.
@@ -42,7 +44,7 @@ planned refactor. No credentials belong in this file.
 ### Home Assistant integration
 
 - Domain: `sinum_home_assistant`
-- Manifest version: `1.24.0`
+- Manifest version: `1.25.0`
 - Source: `custom_components/sinum_home_assistant/`
 - Direction: **Sinum → Home Assistant** with two transports: **local**
   (default/recommended; REST + WebSocket, host + token, Ethernet or Wi-Fi) and
@@ -54,6 +56,7 @@ planned refactor. No credentials belong in this file.
   - `coordinator.py` — 15–300 s polling (default 30 s).
   - `data.py` — normalized Sinum device groups; filters `integration_uid:
     z2m-bridge` so bridge-owned virtual devices do not come back to HA.
+  - `alarm_control_panel.py` (Satel zones), `fan.py` (SBus/WTP fan coils),
   - `climate.py`, `cover.py` (blinds, gates, blind integrators), `camera.py`, `lock.py`, `number.py` (radiator + analog output), `light.py` (modules + dimmer/RGB integrators), `button.py` (radiator calibration), `event.py` (buttons), `event.py` (WTP/SBUS buttons),
     `sensor.py`, `binary_sensor.py`, `switch.py`, `scene.py`, `update.py`,
     `weather.py` — entity platforms.

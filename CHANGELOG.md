@@ -2,6 +2,16 @@
 
 All notable changes to this project will be documented in this file.
 
+## 1.25.0 — 2026-12-10
+
+- Add **`alarm_control_panel`** for Satel alarm zones: armed/disarmed/triggered
+  state mapping and arm-away/arm-home/disarm commands with PIN code.
+- Add **`fan`** for SBus and WTP fan coils: state/percentage read; SBus supports
+  turn_on, turn_off and boost preset. WTP fan coils are exposed read-only.
+- Validated end-to-end against an isolated mock hub with `alarm_zone` and
+  `fan_coil` devices; real lab remained at 0 unavailable, bridge 7.
+- 41 tests; CI green.
+
 ## 1.24.0 — 2026-12-10
 
 - **Local bridge events**: the bridge now consumes the local hub WebSocket
