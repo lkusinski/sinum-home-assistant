@@ -70,6 +70,9 @@ class _SinumClientCommon:
     async def async_post(self, path: str, payload: dict[str, Any]) -> Any:
         raise NotImplementedError
 
+    async def async_delete(self, path: str) -> Any:
+        raise NotImplementedError
+
     async def async_get_info(self) -> dict[str, Any]:
         data = await self.async_get("info")
         return data.get("data", {}) if isinstance(data, dict) else {}
@@ -375,6 +378,9 @@ class SinumHomeAssistantClient(_SinumClientCommon):
     async def async_post(self, path: str, payload: dict[str, Any]) -> Any:
         return await self._async_request("POST", path, payload=payload)
 
+    async def async_delete(self, path: str) -> Any:
+        return await self._async_request("DELETE", path)
+
 
 class SinumLocalClient(_SinumClientCommon):
     """Local Sinum API client using a static integration token."""
@@ -528,3 +534,6 @@ class SinumLocalClient(_SinumClientCommon):
 
     async def async_post(self, path: str, payload: dict[str, Any]) -> Any:
         return await self._async_request("POST", path, payload=payload)
+
+    async def async_delete(self, path: str) -> Any:
+        return await self._async_request("DELETE", path)

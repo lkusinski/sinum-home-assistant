@@ -2,6 +2,14 @@
 
 All notable changes to this project will be documented in this file.
 
+## 1.22.0 — 2026-12-09
+
+- The bridge now prunes mappings when the selection label is removed from an
+  entity or its device, deletes bridge-owned Sinum virtual devices
+  (`integration_uid: z2m-bridge`) and persists the mapping. Removing and
+  restoring the label on `switch.ac` returns 7→6→7 mappings on the lab.
+- Correct brand logo dimensions (512×256, @2x 1024×512) to satisfy hassfest.
+
 ## 1.21.0 — 2026-12-09
 
 - Expose physical WTP/SBUS **buttons** as Home Assistant `event` entities

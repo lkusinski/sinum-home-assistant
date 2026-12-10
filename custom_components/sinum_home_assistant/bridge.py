@@ -1562,6 +1562,7 @@ class SinumBridge:
                 await self._async_load_mapping()
         await self._async_reload_mapping_if_needed()
         virtual = await self._async_get_virtual()
+        await self._async_prune_mapping(virtual)
         await self._async_refresh_mapping_metadata(virtual)
         for entity_id, entry in list(self._mapping.items()):
             device_id = int(entry["id"])
@@ -1877,6 +1878,71 @@ class SinumBridge:
 
         await self.hass.async_add_executor_job(_write)
 
+    async def _async_prune_mapping(
+        self, virtual: dict[int, dict[str, Any]]
+    ) -> None:
+        """Remove mappings for entities that no longer carry the selection label."""
+        if not self.options.enabled:
+            return
+        labels = lr.async_get(self.hass)
+        selected_labels: set[str] = set()
+        for name in (self.options.label, "sinum"):
+            if not name:
+                continue
+            entry = labels.async_get_label_by_name(name)
+            if entry is not None:
+                selected_labels.add(entry.label_id)
+        if not selected_labels:
+            return
+        entity_registry = er.async_get(self.hass)
+        device_registry = dr.async_get(self.hass)
+        mapping = dict(self._mapping)
+        removed = 0
+        for entity_id, entry in list(mapping.items()):
+            entity = entity_registry.async_get(entity_id)
+            if entity is None:
+                mapping.pop(entity_id, None)
+                removed += 1
+                continue
+            entity_labels = set(entity.labels or [])
+            device_labels: set[str] = set()
+            if entity.device_id:
+                device = device_registry.async_get(entity.device_id)
+                if device is not None:
+                    device_labels = set(device.labels or [])
+            if selected_labels.intersection(entity_labels | device_labels):
+                continue
+            mapping.pop(entity_id, None)
+            removed += 1
+            target_id = entry.get("parent_device_id") or entry.get("id")
+            try:
+                target_id = int(target_id)
+            except (TypeError, ValueError):
+                continue
+            device = virtual.get(target_id)
+            if device is None:
+                continue
+            if str(device.get("integration_uid") or "") != "z2m-bridge":
+                continue
+            try:
+                await self.client.async_delete(
+                    f"devices/virtual/{target_id}"
+                )
+            except SinumHomeAssistantError as err:
+                _LOGGER.debug(
+                    "Cannot delete unmapped Sinum device %s: %s",
+                    target_id,
+                    err,
+                )
+        if removed:
+            self._mapping = mapping
+            self._set_mapping(mapping)
+            await self._store.async_save({"mapping": mapping})
+            await self._async_write_mapping_file(mapping)
+            _LOGGER.info(
+                "Sinum bridge pruned %s unlabeled mapping(s)", removed
+            )
+
     async def _async_map_entities(self) -> None:
         """Create missing Sinum devices for entities selected by label."""
         if not self.options.enabled:
@@ -1884,6 +1950,8 @@ class SinumBridge:
         labels = lr.async_get(self.hass)
         selected_labels = set()
         for name in (self.options.label, "sinum"):
+            if not name:
+                continue
             entry = labels.async_get_label_by_name(name)
             if entry is not None:
                 selected_labels.add(entry.label_id)
