@@ -94,7 +94,8 @@ for new entries when the hub is on the same network (Ethernet or Wi-Fi). Cloud
 remains available as a fallback for remote hubs or when the local API is
 unavailable. Since 1.27.0 an **automatic mode** stores both profiles, prefers
 local, switches to cloud on local errors and probes local every 30 s to return
-automatically. Existing entries keep their mode. Local WebSocket push is
+automatically. After a switch the bridge reconciles controllable states from
+Sinum (1.27.1). Existing entries keep their mode. Local WebSocket push is
 implemented (~1 s).
 
 ## Recommended next steps

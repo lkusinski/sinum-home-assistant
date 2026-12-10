@@ -2,6 +2,13 @@
 
 All notable changes to this project will be documented in this file.
 
+## 1.27.1 — 2026-12-10
+
+- After a transport switch, the bridge now reconciles controllable mapped
+  states from Sinum (relay/light/blind/gate/AC/heat pump), so a lost event in
+  the bridge restart window does not leave stale HA state.
+- 44 tests; CI green.
+
 ## 1.27.0 — 2026-12-10
 
 - Add **automatic local/cloud transport mode** (`connection_mode: auto`):

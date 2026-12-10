@@ -179,6 +179,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         if transport is not None and transport.active == "local":
             await _async_start_local_stream()
         await _async_start_bridge()
+        if bridge is not None:
+            await bridge.async_sync_from_sinum()
         coordinator.async_set_updated_data(coordinator.data)
 
     if transport is not None:

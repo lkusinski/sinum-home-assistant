@@ -2563,6 +2563,85 @@ class SinumBridge:
         ):
             await self._async_handle_ac_event(device_id, entity_id)
 
+    async def async_sync_from_sinum(self) -> None:
+        """Reconcile controllable mapped states from Sinum after a switch."""
+        if not self._mapping:
+            return
+        try:
+            virtual = await self._async_get_virtual()
+        except SinumHomeAssistantError as err:
+            _LOGGER.warning("Sinum bridge state sync fetch failed: %s", err)
+            return
+        for entity_id, entry in list(self._mapping.items()):
+            variant = str(entry.get("variant") or "")
+            device_id = int(entry.get("id", 0) or 0)
+            try:
+                if variant == "relay":
+                    device = virtual.get(device_id, {})
+                    current = (device.get("variant_device") or {}).get(
+                        "state"
+                    )
+                    if current is None:
+                        current = device.get("state")
+                    if not isinstance(current, bool):
+                        continue
+                    self._sinum_last[entity_id] = current
+                    self._ha_last[entity_id] = current
+                    self._mark_recent(entity_id, current)
+                    await self._async_call_ha(
+                        entity_id, "turn_on" if current else "turn_off"
+                    )
+                elif variant == "light":
+                    current = _sinum_light_values(
+                        virtual.get(device_id, {})
+                    )
+                    if current is None:
+                        continue
+                    self._sinum_last[entity_id] = current
+                    self._ha_last[entity_id] = current
+                    self._mark_recent(entity_id, current)
+                    await self._async_apply_light_to_ha(entity_id, current)
+                elif variant == "gate":
+                    current = sinum_gate_values(
+                        virtual.get(device_id, {})
+                    )
+                    self._sinum_last[entity_id] = current
+                    self._mark_recent(entity_id, current)
+                    await self._async_apply_gate_to_ha(entity_id, current)
+                elif variant in ("blind", "ac_module", "heat_pump"):
+                    module = await self._async_get_module(device_id)
+                    if variant == "blind":
+                        current = sinum_blind_values(module)
+                        self._sinum_last[entity_id] = current
+                        if current.get("position") is not None:
+                            self._ha_last[entity_id] = {
+                                "position": current["position"]
+                            }
+                        self._mark_recent(entity_id, current)
+                        await self._async_apply_blind_to_ha(
+                            entity_id, current
+                        )
+                    elif variant == "ac_module":
+                        current = _sinum_ac_values(module)
+                        self._sinum_last[entity_id] = current
+                        self._ha_last[entity_id] = current
+                        self._mark_recent(entity_id, current)
+                        await self._async_apply_ac_to_ha(entity_id, current)
+                    else:
+                        current = _sinum_heat_pump_values(module)
+                        self._sinum_last[entity_id] = current
+                        self._mark_recent(entity_id, current)
+                        await self._async_apply_heat_pump_to_ha(
+                            entity_id, current
+                        )
+            except SinumHomeAssistantError as err:
+                _LOGGER.debug(
+                    "Sinum bridge state sync failed for %s: %s",
+                    entity_id,
+                    err,
+                )
+        self._health["last_reconcile_success"] = self._now()
+
     async def _async_handle_virtual_relay_event(
         self,
         device_id: int,

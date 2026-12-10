@@ -8,6 +8,8 @@ planned refactor. No credentials belong in this file.
 
 ## Current state (2026-12-10)
 
+- Released **1.27.1**: after a transport switch the bridge reconciles
+  controllable states from Sinum, closing the lost-event window.
 - Released **1.27.0**: automatic local→cloud→local transport failover with
   bridge/stream restart and 30 s local recovery probe; 44 tests. Lab verified
   live IP change, HA restart with local down, and a 2-minute stable auto-local
@@ -50,7 +52,7 @@ planned refactor. No credentials belong in this file.
 ### Home Assistant integration
 
 - Domain: `sinum_home_assistant`
-- Manifest version: `1.27.0`
+- Manifest version: `1.27.1`
 - Source: `custom_components/sinum_home_assistant/`
 - Direction: **Sinum → Home Assistant** with **local** (default/recommended;
   REST + WebSocket, host + token, Ethernet or Wi-Fi), **cloud** (fallback;
