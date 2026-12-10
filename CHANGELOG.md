@@ -2,6 +2,15 @@
 
 All notable changes to this project will be documented in this file.
 
+## 1.19.0 — 2026-12-09
+
+- Expose Sinum **virtual dimmer/RGB integrators** as `light` entities:
+  on/off, brightness, and RGB/color temperature when the integrator advertises
+  color support.
+- Brightness is sent after color/temperature commands, matching the RGB module
+  behavior. Verified on a lab dimmer integrator (80→40→70, module follows) and
+  cleanup after deleting the integrator and its custom dimmer.
+
 ## 1.18.0 — 2026-12-09
 
 - Expose Sinum **virtual relay integrators** as `switch` entities

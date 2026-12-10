@@ -36,6 +36,7 @@ Integracja obsługuje dwa transporty: **chmurę Sinum Cloud API** (domyślnie) o
 - **Dwa transporty: chmura i lokalne LAN**: Domyślnie chmura Sinum; opcjonalnie bezpośrednie połączenie z centralą w sieci LAN (`connection_mode: local`) przez statyczny token integracji — bez pośrednictwa chmury, z tym samym modelem danych i encjami.
 - **Natywne rolety (`cover`)**: Sterowanie `blind_controller` (WTP/SBUS/SLink): otwórz/zamknij, pozycja 0–100%, stop i tilt.
 - **Głowica grzejnikowa (`number`)**: `radiator_actuator` — otwarcie zaworu 0–100% (`opening`) dla WTP i modułów custom; sensory `opening`/`valve_temperature`, atrybuty min/max/emergency/bateria/sygnał.
+- **Wirtualne integratory**: `relay_integrator` jako `switch`, `blind_controller_integrator` jako `cover` oraz `dimmer_rgb_integrator` jako `light` (jasność, RGB/temperatura gdy obsługiwane).
 - **Wirtualne integratory**: `relay_integrator` jako `switch` (turn_on/off, synchronizacja przekaźników) oraz `blind_controller_integrator` jako `cover` (open/close/position/stop).
 - **Wirtualne bramy (`cover`)**: `garage_gate`/`sliding_gate`/`swing_gate` — open/close/stop, stany open/opening/closed/closing/no_move/moving i atrybuty (operating_logic, durations, associations).
 - **Furtki (`lock`)**: Wirtualne furtki Sinum (`wicket`) jako encje `lock` z komendami `lock`/`unlock` i stanem `locked`/`unlocked`/`closed`/`open`.
@@ -71,6 +72,7 @@ Poniższa macierz przedstawia rzeczywisty, rzetelny stan wdrożenia — bez kolo
 | **Wirtualna brama (`cover`)** | ✅ Przetestowane | Dedykowany lab LAN | `garage_gate`/`sliding_gate`/`swing_gate`: open/close/stop, mapowanie stanów, operating_logic/durations/associations; test na wirtualnej bramie z relay+wejściem. |
 | **Integrator przekaźników (`switch`)** | ✅ Przetestowane | Dedykowany lab LAN | `relay_integrator`: turn_on/off, synchronizacja relay 17/18; atrybuty blind_duration/associations. |
 | **Integrator rolet (`cover`)** | ✅ Przetestowane | Dedykowany lab LAN | `blind_controller_integrator`: open/close/position/stop, `last_set_target_opening`, action_in_progress/lift description. |
+| **Integrator dimmer/RGB (`light`)** | ✅ Przetestowane | Dedykowany lab LAN | `dimmer_rgb_integrator`: on/off, jasność 0–100% (80→40→70); moduł stowarzyszony podąża; RGB/temp gdy obsługiwane. |
 | **Sceny i automacje Sinum** | ✅ Przetestowane | Dedykowany lab LAN | Sceny jako encje `scene` (`activate`), automacje jako `switch` (`enable`/`disable`), z atrybutami enabled/banned/błędy. |
 | **Lokalny push WebSocket** | ✅ Przetestowane | Dedykowany lab LAN | `ws://<host>/api/v1/ws`; zdarzenia device/scene/automation odświeżają encje w ~1 s, z reconnectem. |
 | **Obszary (Areas) 1:1 z pokojami Sinum** | ✅ Przetestowane | Fizyczna instalacja domowa | 9 pokoi zmapowanych automatycznie, przypięte sensory temp/wilgotności. |
@@ -228,7 +230,7 @@ Integracja udostępnia następujące platformy:
 - **`binary_sensor`**: Stan otwarcia okien (kontaktrony), stan aktywności grzania/chłodzenia, osiągnięcie temperatury docelowej, ostrzeżenia systemowe oraz bezpieczny stan przekaźników strefowych.
 - **`switch`**: Niezależne, wolne wyjścia przekaźnikowe centrali Sinum oraz moduły relay.
 - **`cover`**: Rolety `blind_controller` (WTP/SBUS/SLink) — pozycja, stop, tilt — oraz wirtualne bramy (`gate`).
-- **`light`**: Moduły custom dimmer/RGB (jasność, kolor, temperatura barwowa).
+- **`light`**: Moduły custom dimmer/RGB oraz wirtualne integratory dimmer/RGB (jasność, kolor, temperatura barwowa).
 - **`scene`**: Sceny Sinum (`activate`).
 - **`camera`**: Kamery `video`/`ip_camera` (snapshot base64 + RTSP stream).
 - **`lock`**: Wirtualne furtki (`wicket`) — lock/unlock.
@@ -322,7 +324,7 @@ It supports two transports: the **Sinum Cloud API** (default) and the **local LA
 
 - **Cloud and local LAN transports**: Cloud by default; optionally connect directly to the hub over LAN with a static integration token (`connection_mode: local`) using the same data model and entities.
 - **Native Covers**: `blind_controller` devices (WTP/SBUS/SLink) with open/close, position 0–100%, stop and tilt.
-- **Virtual integrators**: `relay_integrator` as a switch and `blind_controller_integrator` as a cover (open/close/position/stop).
+- **Virtual integrators**: `relay_integrator` as a switch, `blind_controller_integrator` as a cover, and `dimmer_rgb_integrator` as a light (brightness, RGB/temperature when supported).
 - **Virtual gates (`cover`)**: `garage_gate`/`sliding_gate`/`swing_gate` with open/close/stop, state mapping and attributes (operating logic, durations, associations).
 - **Wickets (lock)**: Sinum virtual wickets as `lock` entities with lock/unlock and locked/unlocked/closed/open state.
 - **Radiator actuator (`number`)**: `radiator_actuator` valve opening 0–100% for WTP and custom modules, with opening/valve-temperature sensors and min/max/battery/signal attributes.
