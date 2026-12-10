@@ -2,6 +2,11 @@
 
 All notable changes to this project will be documented in this file.
 
+## 1.22.1 — 2026-12-10
+
+- Add Marketplace/hassfest `categories`: `hubs_protocols.building_automation`,
+  `climate`, `lighting` — clears the HACS "manifest has no categories" note.
+
 ## 1.22.0 — 2026-12-09
 
 - The bridge now prunes mappings when the selection label is removed from an
