@@ -12,7 +12,10 @@ planned refactor. No credentials belong in this file.
   English section.
 - Lab VM127: integration **1.22.1**, **141 entities / 50 devices**, bridge
   health `ok`, **7 mappings**, camera `camera.kamera_230_prod` (HLS + snapshot
-  from substream), `sensor.sinum_lab_temperature` 21.0, Ethernet primary.
+  from substream), `sensor.sinum_lab_temperature` 21.0. The lab central now
+  runs **WiFi-only** (`Wimex sc`, static 192.168.1.241/24, Ethernet
+  disconnected); WiFi-only smoke: 0 unavailable, bridge/camera/reload OK,
+  local WebSocket push <1 s.
 - **1.22.0** added bridge mapping lifecycle: mappings are pruned when the
   selection label (`sinumbridge`, legacy `sinum`) is removed from the entity
   or its device; bridge-owned Sinum virtual devices (`integration_uid:
