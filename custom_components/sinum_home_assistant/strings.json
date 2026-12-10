@@ -47,6 +47,30 @@
           "username": "Hub username",
           "password": "Hub password"
         }
+      },
+      "reconfigure": {
+        "title": "Reconfigure Sinum",
+        "description": "Change the connection transport or hub address. Local is recommended when the hub is on the same network; cloud is the fallback for remote hubs.",
+        "data": {
+          "connection_mode": "Connection mode"
+        }
+      },
+      "reconfigure_local": {
+        "title": "Reconfigure local connection",
+        "description": "Enter the hub address and a valid integration token. The existing entry and entity IDs are preserved.",
+        "data": {
+          "host": "Hub address (IP or host)",
+          "api_token": "Integration API token"
+        }
+      },
+      "reconfigure_cloud": {
+        "title": "Reconfigure cloud connection",
+        "description": "Sign in with the Sinum account that owns the hub. The cloud device ID is the `uid` shown by the Sinum app or in the hub settings.",
+        "data": {
+          "email": "E-mail",
+          "password": "Password",
+          "device_id": "Cloud device ID"
+        }
       }
     },
     "error": {

@@ -16,7 +16,7 @@ Most jest **wbudowanym, asynchronicznym komponentem integracji** (`custom_compon
 1. **Źródło odczytu**: Most subskrybuje wewnętrzną magistralę zdarzeń Home Assistant (`state_changed`). Nie ingeruje w konfigurację urządzeń Zigbee ani brokera MQTT.
 2. **Kierunek dwukierunkowy w czasie rzeczywistym**:
    - **HA → Sinum**: Zmiana stanu encji w Home Assistant natychmiast wysyła polecenie REST/PATCH do wirtualnego urządzenia w chmurze Sinum.
-   - **Sinum → HA**: Asynchroniczny klient WebSocket STOMP/SockJS subskrybuje kanał `/topic/<deviceId>`. Akcja użytkownika w aplikacji Sinum (suwak jasności, zmiana barwy, przełącznik) natychmiast wywołuje odpowiednią usługę w Home Assistant (`light.turn_on`, `switch.turn_on` itp.).
+   - **Sinum → HA**: W chmurze asynchroniczny klient WebSocket STOMP/SockJS subskrybuje kanał `/topic/<deviceId>`; w trybie lokalnym most odbiera zdarzenia z `/api/v1/ws`. Akcja użytkownika w Sinum (suwak jasności, zmiana barwy, przełącznik) natychmiast wywołuje odpowiednią usługę w HA (`light.turn_on`, `switch.turn_on` itp.). Lokalnie obsługiwane są relay, light, blind i custom modules.
 3. **Eliminacja pętli (Echo Suppression)**: Mechanizm tłumienia echa sprawdza ostatnio wysłane stany (`_ha_last`, `_recent`) i ignoruje zdarzenia zwrotne wynikające z własnych poleceń. Dla przekaźników (`relay`) obowiązuje dodatkowe okno 3 s (`RELAY_ECHO_SECONDS`) po zapisie HA → Sinum: asynchroniczne echo `ON`/`OFF` z Sinum bywa opóźnione i może dotrzeć już po powrocie przekaźnika do `OFF`, więc w tym oknie most tylko aktualizuje `_sinum_last` i nie wywołuje ponownie usługi w HA (ochrona impulsowych bram i ogrodzeń przed drugim impulsem).
 4. **Izolacja encji w HA**: Wirtualne urządzenia tworzone w chmurze Sinum są oznaczane unikalnym znacznikiem `integration_uid: z2m-bridge`. Główny koordynator integracji odfiltrowuje je, dzięki czemu nie są one ponownie importowane do Home Assistant jako zdublowane encje.
 5. **Dostępność (availability)**: Gdy encja w HA ma stan `unavailable` lub `unknown` (np. lampa Zigbee odcięta od prądu), most ustawia urządzenie w Sinum na status `offline` komendą `set_availability` (Lua `onCommand`). Po powrocie encji status wraca na `online`, a wartości są synchronizowane ponownie. Akcje z Sinum dla urządzenia `offline` są ignorowane. Nowe urządzenia dostają handler w Lua od razu; istniejące dostają go leniwie przy pierwszej utracie dostępności.
@@ -154,7 +154,7 @@ Dzięki temu punkty pomiarowe trafiają do bazy InfluxDB w chmurze Sinum i mogą
 
 ## Pomiary wydajności i czasy reakcji (Push vs Polling)
 
-Dzięki zastosowaniu protokołu WebSocket STOMP/SockJS opóźnienia w komunikacji dwukierunkowej zostały zredukowane do ułamków sekundy:
+Dzięki WebSocket (STOMP/SockJS w chmurze lub `/api/v1/ws` lokalnie) opóźnienia w komunikacji dwukierunkowej zostały zredukowane do ułamków sekundy:
 
 - **Brama / impuls**: ~0.45 s
 - **Zmiana stanu i jasności światła**: ~0.60–0.90 s

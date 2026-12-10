@@ -2387,6 +2387,12 @@ class SinumBridge:
                     "sinum bridge event",
                 )
 
+    async def async_handle_sinum_event(
+        self, event: dict[str, Any]
+    ) -> None:
+        """Handle a Sinum event from the local WebSocket stream."""
+        await self._async_handle_sinum_event(event)
+
     async def _async_handle_sinum_event(
         self, event: dict[str, Any]
     ) -> None:
@@ -2453,9 +2459,18 @@ class SinumBridge:
                 return
             found = self._by_id.get(device_id)
             if found is not None:
-                entity_id, gate_entry = found
-                if gate_entry.get("variant") == "gate":
+                entity_id, entry = found
+                variant = entry.get("variant")
+                if variant == "gate":
                     await self._async_handle_gate_event(
+                        device_id, entity_id
+                    )
+                elif variant == "relay":
+                    await self._async_handle_virtual_relay_event(
+                        device_id, entity_id, payload
+                    )
+                elif variant == "light":
+                    await self._async_handle_virtual_light_event(
                         device_id, entity_id
                     )
             return
@@ -2538,6 +2553,7 @@ class SinumBridge:
                 return
             self._mark_recent(entity_id, current)
             self._sinum_last[entity_id] = current
+            self._ha_last[entity_id] = current
             await self._async_apply_light_to_ha(entity_id, current)
         elif variant == "ac_module" and payload.get("name") in (
             "power",
@@ -2546,6 +2562,60 @@ class SinumBridge:
             "room_temp",
         ):
             await self._async_handle_ac_event(device_id, entity_id)
+
+    async def _async_handle_virtual_relay_event(
+        self,
+        device_id: int,
+        entity_id: str,
+        payload: dict[str, Any],
+    ) -> None:
+        variant_device = payload.get("variant_device")
+        current: bool | None = None
+        if isinstance(variant_device, dict) and "state" in variant_device:
+            current = bool(variant_device["state"])
+        if current is None:
+            try:
+                device = await self._async_get_virtual_device(device_id)
+            except SinumHomeAssistantError as err:
+                _LOGGER.warning(
+                    "Sinum bridge relay event fetch failed: %s", err
+                )
+                return
+            current = bool((device.get("variant_device") or {}).get("state"))
+        if time.monotonic() < self._relay_echo_until.get(entity_id, 0.0):
+            self._sinum_last[entity_id] = current
+            return
+        if self._sinum_last.get(entity_id) == current:
+            return
+        self._mark_recent(entity_id, current)
+        self._sinum_last[entity_id] = current
+        self._ha_last[entity_id] = current
+        await self._async_call_ha(
+            entity_id, "turn_on" if current else "turn_off"
+        )
+
+    async def _async_handle_virtual_light_event(
+        self, device_id: int, entity_id: str
+    ) -> None:
+        try:
+            device = await self._async_get_virtual()
+        except SinumHomeAssistantError as err:
+            _LOGGER.warning(
+                "Sinum bridge light event fetch failed: %s", err
+            )
+            return
+        current = _sinum_light_values(device.get(device_id, {}))
+        if current is None:
+            return
+        if time.monotonic() < self._light_echo_until.get(entity_id, 0.0):
+            self._sinum_last[entity_id] = current
+            return
+        if self._sinum_last.get(entity_id) == current:
+            return
+        self._mark_recent(entity_id, current)
+        self._sinum_last[entity_id] = current
+        self._ha_last[entity_id] = current
+        await self._async_apply_light_to_ha(entity_id, current)
 
     async def _async_handle_heat_pump_event(
         self, module_id: int, entity_id: str
@@ -2583,6 +2653,7 @@ class SinumBridge:
             return
         self._mark_recent(entity_id, current)
         self._sinum_last[entity_id] = current
+        self._ha_last[entity_id] = current
         await self._async_apply_ac_to_ha(entity_id, current)
 
     async def _async_handle_blind_event(
@@ -2603,6 +2674,8 @@ class SinumBridge:
             return
         self._mark_recent(entity_id, current)
         self._sinum_last[entity_id] = current
+        if current.get("position") is not None:
+            self._ha_last[entity_id] = {"position": current["position"]}
         await self._async_apply_blind_to_ha(entity_id, current)
 
     async def _async_handle_gate_event(

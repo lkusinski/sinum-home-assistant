@@ -2,6 +2,18 @@
 
 All notable changes to this project will be documented in this file.
 
+## 1.24.0 — 2026-12-10
+
+- **Local bridge events**: the bridge now consumes the local hub WebSocket
+  (`/api/v1/ws`) directly. Sinum→HA updates work for virtual relays, lights,
+  blinds and existing custom-module handlers; relay/light/blind state is now
+  kept in sync so a return to the previous HA state is not skipped.
+- **Reconfigure flow**: change the transport (local/cloud), hub address or
+  token from the integration UI without deleting the entry. Entity IDs,
+  devices and bridge mappings are preserved; validated on the lab entry.
+- Local bridge health now reports `last_sinum_event` for local WebSocket
+  events. 41 tests; CI green.
+
 ## 1.23.0 — 2026-12-10
 
 - **Local-first onboarding**: new installs default to a local connection

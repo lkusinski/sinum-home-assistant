@@ -47,6 +47,30 @@
           "username": "Użytkownik centrali",
           "password": "Hasło centrali"
         }
+      },
+      "reconfigure": {
+        "title": "Zmień konfigurację Sinum",
+        "description": "Zmień transport lub adres centrali. Lokalny jest zalecany, gdy centrala jest w tej samej sieci; chmura to fallback dla central zdalnych.",
+        "data": {
+          "connection_mode": "Tryb połączenia"
+        }
+      },
+      "reconfigure_local": {
+        "title": "Zmień połączenie lokalne",
+        "description": "Podaj adres centrali i prawidłowy token integracji. Istniejący wpis i identyfikatory encji zostaną zachowane.",
+        "data": {
+          "host": "Adres centrali (IP lub host)",
+          "api_token": "Token API integracji"
+        }
+      },
+      "reconfigure_cloud": {
+        "title": "Zmień połączenie chmurowe",
+        "description": "Zaloguj się kontem Sinum, do którego należy centrala. Cloud device ID to `uid` widoczny w aplikacji Sinum lub w ustawieniach centrali.",
+        "data": {
+          "email": "E-mail",
+          "password": "Hasło",
+          "device_id": "Cloud device ID"
+        }
       }
     },
     "error": {

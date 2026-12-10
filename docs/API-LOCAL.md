@@ -73,13 +73,14 @@ Confirmed behaviour:
   `ROLE_API_TOKEN` role: it can read devices but `/settings/api-token` and
   `/users` return `403`.
 - WebSocket endpoint: `ws://<host>/api/v1/ws?access_token=<token>`.
+  Implemented in the integration (`local_stream.py`); device, scene and
+  automation events trigger a debounced refresh. Measured refresh latency on
+  the lab hub is ~0.9–1.3 s (vs 30 s polling). Since 1.24.0 the same events
+  feed the bridge for Sinum→HA relay/light/blind/custom-module updates.
 - Local onboarding can log in with `username` + `password`, then create a
   static integration token via `POST /settings/api-token` (name only; response
   contains `id` and `token`). The integration stores the token and deletes it
   again if onboarding is aborted. Validated on the lab hub 2026-12-10.
-  Implemented in the integration (`local_stream.py`); device, scene and
-  automation events trigger a debounced refresh. Measured refresh latency on
-  the lab hub is ~0.9–1.3 s (vs 30 s polling).
 - Read-only endpoints validated: `/rooms`, `/floors`, `/devices`,
   `/devices/virtual`, `/parent-devices`, `/scenes`, `/weather`, `/schedules`,
   `/energy-center/*`, `/lua/variables`.

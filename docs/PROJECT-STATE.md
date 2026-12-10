@@ -8,6 +8,9 @@ planned refactor. No credentials belong in this file.
 
 ## Current state (2026-12-10)
 
+- Released **1.24.0**: local bridge consumes `/api/v1/ws` for Sinum→HA
+  relay/light/blind/custom-module updates; reconfigure flow changes transport
+  without deleting the entry. 41 tests.
 - Released **1.23.0**: **local-first onboarding** is now the default (local
   sign-in creates an integration token automatically; existing-token and cloud
   flows remain). Cloud is a fallback for remote hubs. 41 tests.
@@ -39,7 +42,7 @@ planned refactor. No credentials belong in this file.
 ### Home Assistant integration
 
 - Domain: `sinum_home_assistant`
-- Manifest version: `1.23.0`
+- Manifest version: `1.24.0`
 - Source: `custom_components/sinum_home_assistant/`
 - Direction: **Sinum → Home Assistant** with two transports: **local**
   (default/recommended; REST + WebSocket, host + token, Ethernet or Wi-Fi) and
@@ -145,8 +148,10 @@ planned refactor. No credentials belong in this file.
 - Selection uses the integration option label (currently `sinumbridge`), with
   legacy `sinum` accepted for existing LAB devices.
 - HA→Sinum is event-driven; reconciliation runs every 60 s as a fallback.
+- Local mode: Sinum→HA events arrive over `/api/v1/ws` and are handled by the
+  same bridge event path as cloud STOMP/SockJS.
 - Sinum→HA handles:
-  - relays (`relay_switch`),
+  - relays (`relay_switch`, including local virtual relays),
   - lights (`color_picker`; RGB/color-temperature normalization),
   - the AC `custom_device_module` module in LAB Wirtualne (module 1),
   - custom module state changes through a short suppression window.

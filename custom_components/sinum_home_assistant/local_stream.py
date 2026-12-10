@@ -156,6 +156,8 @@ class SinumLocalStream:
                 )
             if event_type == "custom_device_element_state_changed":
                 bridge_relevant = True
+            elif event_type == "custom_device_element_stateless_event":
+                bridge_relevant = True
             elif (
                 event_type == "device_state_changed"
                 and isinstance(event_payload, dict)
@@ -168,6 +170,9 @@ class SinumLocalStream:
         if bridge_relevant:
             bridge = getattr(self._coordinator, "bridge", None)
             if bridge is not None:
+                self._hass.async_create_task(
+                    bridge.async_handle_sinum_event(event)
+                )
                 bridge.async_schedule_reconcile()
 
     def _schedule_refresh(self) -> None:

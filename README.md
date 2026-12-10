@@ -55,7 +55,7 @@ Integracja obsługuje dwa transporty: **lokalne API centrali** (domyślnie i zal
 - **Monitoring aktualizacji firmware (`update`)**: Encje aktualizacji dla centrali, sterowników, transceiverów i modułów rozszerzeń (wykrywa również wersje dostępne w chmurze, niewidoczne jeszcze w aplikacji mobilnej).
 - **Harmonogramy termiczne**: Odczyt aktualnej nastawy z aktywnego harmonogramu, stan aktywności oraz temperatura zapasowa w atrybutach.
 - **Wbudowany most dwukierunkowy (`SinumBridge`)**: Działa wewnątrz integracji na pętli zdarzeń Home Assistant. Umożliwia wystawienie żarówek (włącz/wyłącz, jasność, RGB, barwa biała Kelvin), rolet/żaluzji (0–100%), kontaktronów, bram (natywny `gate` lub impuls), czujników temp/wilgotności oraz klimatyzacji AC do aplikacji Sinum.
-- **Komunikacja push w czasie rzeczywistym**: Most wykorzystuje STOMP/SockJS w chmurze Sinum, a tryb lokalny strumień `/api/v1/ws` — zmiany trafiają do Home Assistant w ~1 s.
+- **Komunikacja push w czasie rzeczywistym**: Most wykorzystuje STOMP/SockJS w chmurze Sinum, a w trybie lokalnym `/api/v1/ws` — zdarzenia Sinum→HA dla relay/light/blind trafiają do Home Assistant w ~1 s.
 - **Bezpieczne uwierzytelnianie**: Hasło do konta Sinum jest używane wyłącznie jednorazowo podczas konfiguracji do pobrania tokenów. W konfiguracji zapisywany jest wyłącznie `refresh_token`, a tokeny dostępowe odnawiają się automatycznie w pamięci.
 
 ---
@@ -68,6 +68,7 @@ Poniższa macierz przedstawia rzeczywisty, rzetelny stan wdrożenia — bez kolo
 |---|:---:|---|---|
 | **Chmura Sinum Cloud API & OAuth2** | ✅ Przetestowane | Fizyczna instalacja domowa | Fallback dla central zdalnych: logowanie, odnawianie `refresh_token`, obsługa błędów sieci i restartów. |
 | **Lokalne API (`connection_mode: local`)** | ✅ Przetestowane / domyślne | Dedykowany lab LAN/WiFi | REST `/api/v1` + token integracji (auto-token przez login lub istniejący token); na `sinum_lite` **141 encji / 50 urządzeń**, zapis i push WebSocket (~1 s). Wybór Ethernet/Wi-Fi jest po stronie centrali. |
+| **Reconfigure połączenia** | ✅ Przetestowane | Dedykowany lab LAN | Zmiana trybu/hosta/tokenu bez usuwania wpisu; encje, urządzenia i mapowania mostu zachowane. |
 | **Natywne rolety (`cover`)** | ✅ Przetestowane | Dedykowany lab LAN | `blind_controller` (WTP/SBUS/SLink): open/close/position/stop/tilt. Pozycja przez `target_opening`/`target_tilt`, stop komendą. |
 | **Furtki (`lock`)** | ✅ Przetestowane | Dedykowany lab LAN | Wirtualna furtka (`wicket`) jako `lock`: lock/unlock, stan locked/unlocked/closed/open, atrybuty `unlock_duration`/associations; czyszczenie po usunięciu. |
 | **Głowica grzejnikowa (`number`)** | ✅ Moduł custom / ⏳ fizyczna | Dedykowany lab LAN | `radiator_actuator`: `number` otwarcia 0–100%, sensory `opening`/`valve_temperature`; na module custom 40%→40, 70%→70. Fizyczna głowica w skrzynce **nie jest jeszcze sparowana**. |
@@ -93,6 +94,7 @@ Poniższa macierz przedstawia rzeczywisty, rzetelny stan wdrożenia — bez kolo
 | **Most: Brama garażowa (impulsowa)** | ✅ Przetestowane | Fizyczna instalacja domowa | Sterowanie impulsem, obsługa odwróconego czujnika zamknięcia (`invert: true`). |
 | **Most: Sensory temperatury i wilgotności** | ✅ Przetestowane | Fizyczna instalacja domowa | Wartość numeryczna w chmurze + formatowany element tekstowy w UI Sinum. |
 | **Most: Push WebSocket STOMP/SockJS** | ✅ Przetestowane | Fizyczna instalacja domowa | Zdarzenia z Sinum trafiają do HA w ~0.45–0.9 s; eliminacja pętli zwrotnych (echo). |
+| **Most: lokalny WebSocket Sinum→HA** | ✅ Przetestowane | Dedykowany lab LAN | `/api/v1/ws`: relay/light/blind i custom modules aktualizują HA; `last_sinum_event` w health; echo/`_ha_last` chroni przed pętlą. |
 | **Wirtualne urządzenia natywne Sinum** | 🧪 LAB Bench | Wirtualna centrala / LAB | Wirtualny termostat, brama, furtka, heat pump manager, integratory rolet i dimmerów. |
 | **Moduł klimatyzacji AC (`ac_module`)** | 🧪 LAB Bench | Moduł Lua w LAB Wirtualne | Dwukierunkowe mapowanie z encją `climate` w HA (tryby auto/cool/heat/fan/dry, nastawa). |
 | **32 moduły rozszerzeń Lua Sinum** | 🧪 LAB Bench | Moduły Lua w LAB Wirtualne | Moduły przekaźników, ściemniaczy, RGB, liczników energii/wody, czujników CO2/IAQ/jakości powietrza. |
@@ -160,7 +162,7 @@ flowchart TD
 2. **Home Assistant ↔ Sinum (Most `SinumBridge`)**:
    - Wybiera encje oznaczone etykietą w Home Assistant (domyślnie **`sinumbridge`**, z zachowaniem wstecznej kompatybilności dla etykiety `sinum`).
    - Reaguje na zdarzenia `state_changed` na magistrali Home Assistant i natychmiast wysyła polecenia REST/PATCH do wirtualnych odpowiedników w chmurze Sinum.
-   - Utrzymuje asynchroniczne połączenie WebSocket STOMP/SockJS z chmurą Sinum. Zmiany wykonane przez użytkownika w aplikacji Sinum natychmiast wywołują odpowiednie usługi w Home Assistant.
+   - Utrzymuje asynchroniczne połączenie WebSocket STOMP/SockJS z chmurą Sinum lub lokalny `/api/v1/ws`. Zmiany wykonane przez użytkownika w aplikacji Sinum natychmiast wywołują odpowiednie usługi w Home Assistant (w trybie lokalnym relay/light/blind/custom modules).
    - Posiada mechanizm tłumienia echa (`echo suppression`), zapobiegający pętlom sprzężenia zwrotnego pomiędzy systemami.
 
 ---
@@ -362,7 +364,7 @@ It supports two transports: the **local hub API** (default and recommended when 
 - **Safe Relay Management**: Free relay outputs are exposed as switches; thermostat-controlled heating relays are exposed as read-only binary sensors and diagnostic attributes to prevent equipment damage and conflicting logic.
 - **Firmware Update Tracking**: Monitors available firmware updates for the hub, parent controllers, repeaters, and transceivers directly from the cloud.
 - **Built-in Async Bridge (`SinumBridge`)**: Bridges Zigbee2MQTT lights (RGB, color temperature in Kelvin, brightness), covers/blinds, door/window contacts, native garage gates, momentary gate/fence buttons, environmental sensors, and AC modules into Sinum using standard Home Assistant device/entity labels (default: `sinumbridge`).
-- **Real-Time Push via WebSocket**: The bridge listens to Sinum cloud STOMP/SockJS events and, in local mode, to `/api/v1/ws`; changes reach Home Assistant in ~1 s with built-in echo suppression.
+- **Real-Time Push via WebSocket**: The bridge listens to Sinum cloud STOMP/SockJS events and, in local mode, to `/api/v1/ws`; local relay/light/blind/custom-module changes reach Home Assistant in ~1 s with built-in echo suppression.
 - **Serialized Cloud Requests**: All calls share one per-entry request lock (the cloud allows one request in flight per hub), with retry/backoff for `429`/`5xx` and automatic token refresh.
 - **Momentary Gate Buttons**: Garage gates and fences use a native Sinum `button` plus a contact-state text element, call HA scripts/buttons/covers, and enforce a 3 s watchdog.
 - **Availability Propagation**: `unavailable`/`unknown` Home Assistant entities mark their Sinum virtual device as `offline`; actions are ignored until the entity recovers.

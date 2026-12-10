@@ -28,8 +28,9 @@ Open **Settings → Devices & Services → Sinum Home Assistant → Configure**.
 | Target Sinum room | `0` | 0+ | Room ID used when the bridge creates new virtual devices; `0` skips room assignment. |
 
 Changing options reloads the config entry and restarts the bridge. The bridge
-runs inside the integration (async HA event bus + Sinum REST/STOMP); it no
-longer requires external systemd workers. Disabling weather or system modules
+runs inside the integration (async HA event bus + Sinum REST/STOMP in cloud
+mode, REST + `/api/v1/ws` in local mode); it no longer requires external
+systemd workers. Disabling weather or system modules
 removes their entities from the registry; enabling them again recreates the
 entities with the same unique IDs. Entity history is preserved.
 

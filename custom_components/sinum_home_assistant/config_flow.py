@@ -78,30 +78,61 @@ def _mode_schema() -> vol.Schema:
     )
 
 
-def _user_schema() -> vol.Schema:
+def _user_schema(
+    email: str | None = None, device_id: str | None = None
+) -> vol.Schema:
+    email_field = (
+        vol.Required(CONF_EMAIL, default=email)
+        if email
+        else vol.Required(CONF_EMAIL)
+    )
+    device_field = (
+        vol.Required(CONF_DEVICE_ID, default=device_id)
+        if device_id
+        else vol.Required(CONF_DEVICE_ID)
+    )
     return vol.Schema(
         {
-            vol.Required(CONF_EMAIL): TextSelector(
+            email_field: TextSelector(
                 TextSelectorConfig(type=TextSelectorType.EMAIL)
             ),
             vol.Required(CONF_PASSWORD): TextSelector(
                 TextSelectorConfig(type=TextSelectorType.PASSWORD)
             ),
-            vol.Required(CONF_DEVICE_ID): TextSelector(
+            device_field: TextSelector(
                 TextSelectorConfig(type=TextSelectorType.TEXT)
             ),
         }
     )
 
 
-def _local_schema() -> vol.Schema:
+def _local_schema(host: str | None = None) -> vol.Schema:
+    host_field = (
+        vol.Required(CONF_HOST, default=host)
+        if host
+        else vol.Required(CONF_HOST)
+    )
     return vol.Schema(
         {
-            vol.Required(CONF_HOST): TextSelector(
+            host_field: TextSelector(
                 TextSelectorConfig(type=TextSelectorType.TEXT)
             ),
             vol.Required(CONF_API_TOKEN): TextSelector(
                 TextSelectorConfig(type=TextSelectorType.PASSWORD)
+            ),
+        }
+    )
+
+
+def _reconfigure_mode_schema(current: str) -> vol.Schema:
+    return vol.Schema(
+        {
+            vol.Required(
+                CONF_CONNECTION_MODE, default=current
+            ): SelectSelector(
+                SelectSelectorConfig(
+                    options=[CONNECTION_MODE_LOCAL, CONNECTION_MODE_CLOUD]
+                )
             ),
         }
     )
@@ -387,6 +418,97 @@ class SinumHomeAssistantConfigFlow(ConfigFlow, domain=DOMAIN):
         return self.async_show_form(
             step_id="local",
             data_schema=_local_schema(),
+            errors=errors,
+            description_placeholders={"device_id_example": DEVICE_ID_EXAMPLE},
+        )
+
+    async def async_step_reconfigure(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        entry = self._get_reconfigure_entry()
+        current = str(
+            entry.data.get(CONF_CONNECTION_MODE, DEFAULT_CONNECTION_MODE)
+        )
+        if current not in (CONNECTION_MODE_LOCAL, CONNECTION_MODE_CLOUD):
+            current = CONNECTION_MODE_LOCAL
+        if user_input is not None:
+            mode = str(user_input[CONF_CONNECTION_MODE])
+            if mode == CONNECTION_MODE_LOCAL:
+                return await self.async_step_reconfigure_local()
+            return await self.async_step_reconfigure_cloud()
+
+        return self.async_show_form(
+            step_id="reconfigure",
+            data_schema=_reconfigure_mode_schema(current),
+        )
+
+    async def async_step_reconfigure_local(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        entry = self._get_reconfigure_entry()
+        errors: dict[str, str] = {}
+        if user_input is not None:
+            host = str(user_input[CONF_HOST]).strip()
+            token = str(user_input[CONF_API_TOKEN]).strip()
+            info, error = await self._validate_local(host, token)
+            if error is not None:
+                errors["base"] = error
+            elif info is not None:
+                uid = str(info.get("uid") or "").lower()
+                unique_id = (
+                    f"local_{uid}"
+                    if uid
+                    else f"local_{normalize_local_host(host).lower()}"
+                )
+                return self.async_update_reload_and_abort(
+                    entry,
+                    unique_id=unique_id,
+                    data={
+                        CONF_CONNECTION_MODE: CONNECTION_MODE_LOCAL,
+                        CONF_HOST: host,
+                        CONF_API_TOKEN: token,
+                        CONF_HUB_NAME: str(info.get("name") or ""),
+                    },
+                )
+
+        return self.async_show_form(
+            step_id="reconfigure_local",
+            data_schema=_local_schema(str(entry.data.get(CONF_HOST) or "")),
+            errors=errors,
+        )
+
+    async def async_step_reconfigure_cloud(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        entry = self._get_reconfigure_entry()
+        errors: dict[str, str] = {}
+        if user_input is not None:
+            email = str(user_input[CONF_EMAIL]).strip()
+            device_id = str(user_input[CONF_DEVICE_ID]).strip().lower()
+            info, error = await self._validate(
+                email, str(user_input[CONF_PASSWORD]), device_id
+            )
+            if error is not None:
+                errors["base"] = error
+            elif info is not None:
+                return self.async_update_reload_and_abort(
+                    entry,
+                    unique_id=device_id,
+                    data={
+                        CONF_CONNECTION_MODE: CONNECTION_MODE_CLOUD,
+                        CONF_EMAIL: email,
+                        CONF_DEVICE_ID: device_id,
+                        CONF_REFRESH_TOKEN: info["_refresh_token"],
+                        CONF_HUB_NAME: str(info.get("name") or ""),
+                    },
+                )
+
+        return self.async_show_form(
+            step_id="reconfigure_cloud",
+            data_schema=_user_schema(
+                str(entry.data.get(CONF_EMAIL) or ""),
+                str(entry.data.get(CONF_DEVICE_ID) or ""),
+            ),
             errors=errors,
             description_placeholders={"device_id_example": DEVICE_ID_EXAMPLE},
         )
