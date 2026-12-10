@@ -13,7 +13,7 @@ planned refactor. No credentials belong in this file.
   flows remain). Cloud is a fallback for remote hubs. 41 tests.
 - Released **1.22.1**; 50+ releases total, Polish release notes first plus an
   English section.
-- Lab VM127: integration **1.22.1**, **141 entities / 50 devices**, bridge
+- Lab VM127: integration **1.23.0**, **141 entities / 50 devices**, bridge
   health `ok`, **7 mappings**, camera `camera.kamera_230_prod` (HLS + snapshot
   from substream), `sensor.sinum_lab_temperature` 21.0. The lab central now
   runs **WiFi-only** (`Wimex sc`, static 192.168.1.241/24, Ethernet
