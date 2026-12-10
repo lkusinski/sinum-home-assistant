@@ -9,7 +9,9 @@ planned refactor. No credentials belong in this file.
 ## Current state (2026-12-10)
 
 - Released **1.27.0**: automatic local→cloud→local transport failover with
-  bridge/stream restart and 30 s local recovery probe; 44 tests.
+  bridge/stream restart and 30 s local recovery probe; 44 tests. Lab verified
+  live IP change, HA restart with local down, and a 2-minute stable auto-local
+  run (0 unavailable, 0 reconnects).
 - Released **1.26.0**: LoRa temperature/humidity/opening devices plus battery
   and signal diagnostics; relay/smoke/flood/two-state already covered.
 - Released **1.25.0**: alarm zones (`alarm_control_panel`) and fan coils

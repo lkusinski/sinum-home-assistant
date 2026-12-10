@@ -67,7 +67,7 @@ Poniższa macierz przedstawia rzeczywisty, rzetelny stan wdrożenia — bez kolo
 | Funkcja / Komponent | Status | Środowisko weryfikacji | Szczegóły i uwagi |
 |---|:---:|---|---|
 | **Chmura Sinum Cloud API & OAuth2** | ✅ Przetestowane | Fizyczna instalacja domowa | Fallback dla central zdalnych: logowanie, odnawianie `refresh_token`, obsługa błędów sieci i restartów. |
-| **Auto failover local ↔ cloud** | ✅ Przetestowane | Dedykowany lab LAN/WiFi | Local-first, cloud przy awarii, powrót do local po odzyskaniu; restart mostu/streamu. Test `.241→.244→.241`. |
+| **Auto failover local ↔ cloud** | ✅ Przetestowane | Dedykowany lab LAN/WiFi | Local-first, cloud przy awarii, powrót do local po odzyskaniu; restart mostu/streamu. Testy: `.241→.244→.241`, restart HA przy local down, 2 min stabilności. |
 | **Lokalne API (`connection_mode: local`)** | ✅ Przetestowane / domyślne | Dedykowany lab LAN/WiFi | REST `/api/v1` + token integracji (auto-token przez login lub istniejący token); na `sinum_lite` **141 encji / 50 urządzeń**, zapis i push WebSocket (~1 s). Wybór Ethernet/Wi-Fi jest po stronie centrali. |
 | **Reconfigure połączenia** | ✅ Przetestowane | Dedykowany lab LAN | Zmiana trybu/hosta/tokenu bez usuwania wpisu; encje, urządzenia i mapowania mostu zachowane. |
 | **Natywne rolety (`cover`)** | ✅ Przetestowane | Dedykowany lab LAN | `blind_controller` (WTP/SBUS/SLink): open/close/position/stop/tilt. Pozycja przez `target_opening`/`target_tilt`, stop komendą. |
