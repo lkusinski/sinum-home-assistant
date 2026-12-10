@@ -161,3 +161,45 @@ def test_websocket_url_https():
         client.websocket_url
         == "wss://hub.local:8443/api/v1/ws?access_token=t"
     )
+
+
+@pytest.mark.asyncio
+async def test_local_login_returns_session_without_token_header():
+    session = FakeSession([(200, '{"data": {"session": "sess"}}')])
+    client = make_client(session, token="")
+
+    assert await client.async_login("user", "pass") == "sess"
+
+    method, url, kwargs = session.calls[0]
+    assert method == "POST"
+    assert url == "http://192.168.1.241/api/v1/login"
+    assert kwargs["json"] == {"username": "user", "password": "pass"}
+    assert "Authorization" not in kwargs["headers"]
+
+
+@pytest.mark.asyncio
+async def test_local_create_api_token_uses_session():
+    session = FakeSession([(200, '{"data": {"id": 7, "token": "tok"}}')])
+    client = make_client(session, token="")
+
+    data = await client.async_create_api_token("sess", "Home Assistant")
+
+    assert data["token"] == "tok"
+    method, url, kwargs = session.calls[0]
+    assert method == "POST"
+    assert url == "http://192.168.1.241/api/v1/settings/api-token"
+    assert kwargs["json"] == {"name": "Home Assistant"}
+    assert kwargs["headers"]["Authorization"] == "sess"
+
+
+@pytest.mark.asyncio
+async def test_local_delete_api_token_uses_session():
+    session = FakeSession([(204, "")])
+    client = make_client(session, token="")
+
+    await client.async_delete_api_token("sess", 7)
+
+    method, url, kwargs = session.calls[0]
+    assert method == "DELETE"
+    assert url == "http://192.168.1.241/api/v1/settings/api-token/7"
+    assert kwargs["headers"]["Authorization"] == "sess"

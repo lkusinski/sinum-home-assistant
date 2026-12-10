@@ -2,6 +2,20 @@
 
 All notable changes to this project will be documented in this file.
 
+## 1.23.0 — 2026-12-10
+
+- **Local-first onboarding**: new installs default to a local connection
+  (Ethernet or Wi-Fi), with the hub's local REST + WebSocket transport (~1 s
+  updates). Cloud remains available as a fallback for remote hubs or when the
+  local API is unavailable.
+- New **Local — sign in** flow: Home Assistant logs in with a local hub account,
+  creates an integration token named "Home Assistant", stores only that token,
+  and cleans it up if the flow is aborted. Existing-token and cloud flows remain.
+- Local connection mode is now the default for entries without an explicit
+  mode; existing cloud entries are unchanged.
+- 41 tests; local login/token creation and cleanup validated end-to-end on the
+  lab hub.
+
 ## 1.22.1 — 2026-12-10
 
 - Add Marketplace/hassfest `categories`: `hubs_protocols.building_automation`,

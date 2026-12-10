@@ -445,6 +445,7 @@ class SinumLocalClient(_SinumClientCommon):
         *,
         payload: dict[str, Any] | None = None,
         retry: bool = True,
+        auth_token: str | None = None,
     ) -> Any:
         url = (
             path
@@ -452,14 +453,17 @@ class SinumLocalClient(_SinumClientCommon):
             else f"{self._base}/{path.lstrip('/')}"
         )
         attempts = REQUEST_RETRIES + 1 if retry else 1
-        token = await self.async_ensure_token()
+        token = (
+            await self.async_ensure_token()
+            if auth_token is None
+            else auth_token
+        )
         async with self._request_lock:
             last_error: SinumHomeAssistantError | None = None
             for attempt in range(attempts):
-                headers = {
-                    "Authorization": token,
-                    "Accept": "application/json",
-                }
+                headers = {"Accept": "application/json"}
+                if token:
+                    headers["Authorization"] = token
                 try:
                     async with self._session.request(
                         method,
@@ -525,6 +529,47 @@ class SinumLocalClient(_SinumClientCommon):
             if last_error is not None:
                 raise last_error
         return None
+
+    async def async_login(self, username: str, password: str) -> str:
+        """Log in with a local hub account and return the session token."""
+        data = await self._async_request(
+            "POST",
+            "login",
+            payload={"username": username, "password": password},
+            auth_token="",
+        )
+        if not isinstance(data, dict):
+            raise SinumAuthError("Local login returned no session")
+        payload = data.get("data", data)
+        session = payload.get("session") if isinstance(payload, dict) else None
+        if not session:
+            raise SinumAuthError("Local login returned no session")
+        return str(session)
+
+    async def async_create_api_token(
+        self, session_token: str, name: str
+    ) -> dict[str, Any]:
+        """Create a static integration token using a local user session."""
+        data = await self._async_request(
+            "POST",
+            "settings/api-token",
+            payload={"name": name},
+            auth_token=session_token,
+        )
+        payload = data.get("data", data) if isinstance(data, dict) else None
+        if not isinstance(payload, dict) or not payload.get("token"):
+            raise SinumApiError("Local API token creation failed")
+        return payload
+
+    async def async_delete_api_token(
+        self, session_token: str, token_id: int | str
+    ) -> None:
+        """Delete an integration token created during onboarding."""
+        await self._async_request(
+            "DELETE",
+            f"settings/api-token/{token_id}",
+            auth_token=session_token,
+        )
 
     async def async_get(self, path: str) -> Any:
         return await self._async_request("GET", path)

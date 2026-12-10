@@ -3,14 +3,14 @@
     "step": {
       "user": {
         "title": "Połącz z Sinum",
-        "description": "Wybierz sposób połączenia z centralą Sinum. Chmura używa konta Sinum; tryb lokalny łączy się bezpośrednio z centralą w sieci LAN przez token integracji.",
+        "description": "Wybierz sposób połączenia z centralą Sinum. Lokalny jest zalecany, gdy centrala jest w tej samej sieci (Ethernet lub Wi-Fi): bezpośredni REST + WebSocket, bez zależności od chmury. Chmura to fallback dla central zdalnych lub gdy lokalne API jest niedostępne.",
         "data": {
           "connection_mode": "Tryb połączenia"
         }
       },
       "cloud": {
         "title": "Połączenie przez chmurę Sinum",
-        "description": "Zaloguj się kontem Sinum, do którego należy centrala. Cloud device ID to `uid` widoczny w aplikacji Sinum lub w ustawieniach centrali, np. `{device_id_example}`.",
+        "description": "Fallback dla central zdalnych lub gdy lokalne API jest niedostępne. Zaloguj się kontem Sinum, do którego należy centrala. Cloud device ID to `uid` widoczny w aplikacji Sinum lub w ustawieniach centrali, np. `{device_id_example}`.",
         "data": {
           "email": "E-mail",
           "password": "Hasło",
@@ -19,7 +19,7 @@
       },
       "local": {
         "title": "Połączenie lokalne",
-        "description": "Podaj adres centrali w LAN i statyczny token integracji z Sinum: Ustawienia -> System -> Integracje -> Dodaj token integracji.",
+        "description": "Użyj istniejącego statycznego tokenu integracji z Sinum: Ustawienia -> System -> Integracje -> Dodaj token integracji.",
         "data": {
           "host": "Adres centrali (IP lub host)",
           "api_token": "Token API integracji"
@@ -38,13 +38,23 @@
         "data": {
           "api_token": "Token API integracji"
         }
+      },
+      "local_login": {
+        "title": "Połączenie lokalne (logowanie)",
+        "description": "Zalecane. Podaj adres centrali i lokalne konto centrali. Home Assistant zaloguje się jednorazowo, utworzy token integracji o nazwie „Home Assistant” i zapisze wyłącznie ten token. Użyj adresu Ethernet lub Wi-Fi centrali — transport i tak jest lokalny.",
+        "data": {
+          "host": "Adres centrali (IP lub host)",
+          "username": "Użytkownik centrali",
+          "password": "Hasło centrali"
+        }
       }
     },
     "error": {
       "invalid_auth": "Nieprawidłowy e-mail lub hasło.",
       "invalid_token": "Nieprawidłowy lokalny token API.",
       "invalid_device_id": "Cloud device ID nie pasuje do tego konta lub centrali.",
-      "cannot_connect": "Nie można połączyć się z Sinum."
+      "cannot_connect": "Nie można połączyć się z Sinum.",
+      "cannot_create_token": "Nie udało się utworzyć tokenu integracji. Użyj istniejącego tokenu lub sprawdź uprawnienia lokalnego konta."
     },
     "abort": {
       "already_configured": "Ta centrala Sinum jest już skonfigurowana.",
@@ -66,6 +76,15 @@
           "bridge_room_id": "Docelowy pokój Sinum (0 = domyślny)",
           "enable_wtp_diagnostics": "Włącz diagnostykę baterii/sygnału WTP"
         }
+      }
+    }
+  },
+  "selector": {
+    "connection_mode": {
+      "options": {
+        "local_login": "Lokalnie — zaloguj się (zalecane)",
+        "local": "Lokalnie — istniejący token",
+        "cloud": "Chmura Sinum"
       }
     }
   }

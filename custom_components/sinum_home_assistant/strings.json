@@ -3,14 +3,14 @@
     "step": {
       "user": {
         "title": "Connect to Sinum",
-        "description": "Choose how Home Assistant should reach the Sinum hub. Cloud uses the Sinum account; local talks directly to the hub on your LAN using an integration token.",
+        "description": "Choose how Home Assistant should reach the Sinum hub. Local is recommended when the hub is on the same network (Ethernet or Wi-Fi): direct REST + WebSocket, no cloud dependency. Cloud is the fallback for remote hubs or when the local API is unavailable.",
         "data": {
           "connection_mode": "Connection mode"
         }
       },
       "cloud": {
         "title": "Connect via Sinum cloud",
-        "description": "Sign in with the Sinum account that owns the hub. The cloud device ID is the `uid` shown by the Sinum app or in the hub settings, for example `{device_id_example}`.",
+        "description": "Fallback for remote hubs or when the local API is unavailable. Sign in with the Sinum account that owns the hub. The cloud device ID is the `uid` shown by the Sinum app or in the hub settings, for example `{device_id_example}`.",
         "data": {
           "email": "E-mail",
           "password": "Password",
@@ -19,7 +19,7 @@
       },
       "local": {
         "title": "Connect locally",
-        "description": "Enter the hub LAN address and a static integration token from Sinum: Settings -> System -> Integrations -> Add token for integration.",
+        "description": "Use an existing static integration token from Sinum: Settings -> System -> Integrations -> Add token for integration.",
         "data": {
           "host": "Hub address (IP or host)",
           "api_token": "Integration API token"
@@ -38,13 +38,23 @@
         "data": {
           "api_token": "Integration API token"
         }
+      },
+      "local_login": {
+        "title": "Connect locally (sign in)",
+        "description": "Recommended. Enter the hub address and a local hub account. Home Assistant signs in once, creates an integration token named \"Home Assistant\", and stores only that token. Use the hub's Ethernet or Wi-Fi address; the transport is local either way.",
+        "data": {
+          "host": "Hub address (IP or host)",
+          "username": "Hub username",
+          "password": "Hub password"
+        }
       }
     },
     "error": {
       "invalid_auth": "Invalid e-mail or password.",
       "invalid_token": "Invalid local API token.",
       "invalid_device_id": "The cloud device ID does not match this account or hub.",
-      "cannot_connect": "Cannot connect to Sinum."
+      "cannot_connect": "Cannot connect to Sinum.",
+      "cannot_create_token": "Could not create an integration token. Use an existing token or check the local account permissions."
     },
     "abort": {
       "already_configured": "This Sinum hub is already configured.",
@@ -66,6 +76,15 @@
           "bridge_room_id": "Target Sinum room ID (0 = default)",
           "enable_wtp_diagnostics": "Enable WTP battery/signal diagnostic sensors"
         }
+      }
+    }
+  },
+  "selector": {
+    "connection_mode": {
+      "options": {
+        "local_login": "Local — sign in (recommended)",
+        "local": "Local — existing token",
+        "cloud": "Sinum Cloud"
       }
     }
   }

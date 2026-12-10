@@ -73,6 +73,10 @@ Confirmed behaviour:
   `ROLE_API_TOKEN` role: it can read devices but `/settings/api-token` and
   `/users` return `403`.
 - WebSocket endpoint: `ws://<host>/api/v1/ws?access_token=<token>`.
+- Local onboarding can log in with `username` + `password`, then create a
+  static integration token via `POST /settings/api-token` (name only; response
+  contains `id` and `token`). The integration stores the token and deletes it
+  again if onboarding is aborted. Validated on the lab hub 2026-12-10.
   Implemented in the integration (`local_stream.py`); device, scene and
   automation events trigger a debounced refresh. Measured refresh latency on
   the lab hub is ~0.9–1.3 s (vs 30 s polling).
@@ -84,13 +88,17 @@ Confirmed behaviour:
 - A controlled write (`PATCH /devices/wtp/<id>`) changed a relay state and was
   restored; polling picked up the new state on the next cycle.
 
-**Decision:** local REST is supported alongside the cloud path. Cloud remains
-the default for existing entries. Local WebSocket push is the next step.
+**Decision (2026-12-10):** local REST is the **default and recommended** path
+for new entries when the hub is on the same network (Ethernet or Wi-Fi). Cloud
+remains available as a fallback for remote hubs or when the local API is
+unavailable. Existing cloud entries keep their mode. Local WebSocket push is
+implemented (~1 s).
 
 ## Recommended next steps
 
-1. [x] Add a **connection mode: cloud / local** to the config flow (host/IP +
-   static API token), retaining cloud as the default.
+1. [x] Add a **connection mode: cloud / local** to the config flow. Local is now
+   the default onboarding path; it supports signing in to the hub to create an
+   integration token automatically, or using an existing token.
 2. [x] Reuse the existing normalized data model; local `/devices` groups match
    the cloud groups closely and were validated on real hardware.
 3. [x] Add local WebSocket push (`/api/v1/ws`), with exponential backoff and a

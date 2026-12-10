@@ -10,6 +10,7 @@ from homeassistant.config_entries import (
     ConfigFlowResult,
     OptionsFlow,
 )
+from homeassistant.data_entry_flow import AbortFlow
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.selector import (
     SelectSelector,
@@ -46,8 +47,10 @@ from .const import (
     CONF_SCAN_INTERVAL,
     CONNECTION_MODE_CLOUD,
     CONNECTION_MODE_LOCAL,
+    CONNECTION_MODE_LOCAL_LOGIN,
     DEFAULT_BRIDGE_LABEL,
     DEFAULT_CONNECTION_MODE,
+    DEFAULT_ONBOARDING_MODE,
     DEFAULT_SCAN_INTERVAL,
     DOMAIN,
     MAX_SCAN_INTERVAL,
@@ -61,10 +64,14 @@ def _mode_schema() -> vol.Schema:
     return vol.Schema(
         {
             vol.Required(
-                CONF_CONNECTION_MODE, default=DEFAULT_CONNECTION_MODE
+                CONF_CONNECTION_MODE, default=DEFAULT_ONBOARDING_MODE
             ): SelectSelector(
                 SelectSelectorConfig(
-                    options=[CONNECTION_MODE_CLOUD, CONNECTION_MODE_LOCAL]
+                    options=[
+                        CONNECTION_MODE_LOCAL_LOGIN,
+                        CONNECTION_MODE_LOCAL,
+                        CONNECTION_MODE_CLOUD,
+                    ]
                 )
             ),
         }
@@ -94,6 +101,22 @@ def _local_schema() -> vol.Schema:
                 TextSelectorConfig(type=TextSelectorType.TEXT)
             ),
             vol.Required(CONF_API_TOKEN): TextSelector(
+                TextSelectorConfig(type=TextSelectorType.PASSWORD)
+            ),
+        }
+    )
+
+
+def _local_login_schema() -> vol.Schema:
+    return vol.Schema(
+        {
+            vol.Required(CONF_HOST): TextSelector(
+                TextSelectorConfig(type=TextSelectorType.TEXT)
+            ),
+            vol.Required("username"): TextSelector(
+                TextSelectorConfig(type=TextSelectorType.TEXT)
+            ),
+            vol.Required(CONF_PASSWORD): TextSelector(
                 TextSelectorConfig(type=TextSelectorType.PASSWORD)
             ),
         }
@@ -172,6 +195,89 @@ class SinumHomeAssistantConfigFlow(ConfigFlow, domain=DOMAIN):
             return None, "cannot_connect"
         return info, None
 
+    async def _validate_local_login(
+        self, host: str, username: str, password: str
+    ) -> tuple[
+        dict[str, Any] | None,
+        str | None,
+        str | None,
+        str | None,
+        str | None,
+    ]:
+        client = SinumLocalClient(
+            async_get_clientsession(self.hass),
+            host=host,
+            token="",
+        )
+        try:
+            session_token = await client.async_login(username, password)
+        except SinumAuthError:
+            return None, None, None, None, "invalid_auth"
+        except SinumHomeAssistantError:
+            return None, None, None, None, "cannot_connect"
+        try:
+            token_data = await client.async_create_api_token(
+                session_token, "Home Assistant"
+            )
+        except SinumAuthError:
+            return None, None, None, None, "invalid_auth"
+        except SinumApiError as err:
+            text = str(err)
+            if "403" in text or "401" in text:
+                return None, None, session_token, None, "cannot_create_token"
+            return None, None, None, None, "cannot_connect"
+        except SinumHomeAssistantError:
+            return None, None, None, None, "cannot_connect"
+        token = str(token_data.get("token") or "")
+        token_id = token_data.get("id")
+        info, error = await self._validate_local(host, token)
+        if error is not None:
+            await self._async_delete_onboarding_token(
+                host, session_token, token_id
+            )
+            return None, None, session_token, token_id, error
+        return info, token, session_token, token_id, None
+
+    async def _async_delete_onboarding_token(
+        self, host: str, session_token: str | None, token_id: Any
+    ) -> None:
+        if not session_token or token_id is None:
+            return
+        client = SinumLocalClient(
+            async_get_clientsession(self.hass), host=host, token=""
+        )
+        try:
+            await client.async_delete_api_token(session_token, token_id)
+        except SinumHomeAssistantError:
+            pass
+
+    async def _async_create_local_entry(
+        self, host: str, token: str, info: dict[str, Any]
+    ) -> ConfigFlowResult:
+        uid = str(info.get("uid") or "").lower()
+        unique_id = (
+            f"local_{uid}"
+            if uid
+            else f"local_{normalize_local_host(host).lower()}"
+        )
+        await self.async_set_unique_id(unique_id)
+        self._abort_if_unique_id_configured()
+        hub_name = str(info.get("name") or "").strip()
+        title = (
+            f"Sinum (local) - {hub_name}"
+            if hub_name and hub_name.lower() != "sinum"
+            else "Sinum (local)"
+        )
+        return self.async_create_entry(
+            title=title,
+            data={
+                CONF_CONNECTION_MODE: CONNECTION_MODE_LOCAL,
+                CONF_HOST: host,
+                CONF_API_TOKEN: token,
+                CONF_HUB_NAME: str(info.get("name") or ""),
+            },
+        )
+
     async def async_step_user(
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
@@ -179,6 +285,8 @@ class SinumHomeAssistantConfigFlow(ConfigFlow, domain=DOMAIN):
             mode = str(
                 user_input.get(CONF_CONNECTION_MODE, DEFAULT_CONNECTION_MODE)
             )
+            if mode == CONNECTION_MODE_LOCAL_LOGIN:
+                return await self.async_step_local_login()
             if mode == CONNECTION_MODE_LOCAL:
                 return await self.async_step_local()
             return await self.async_step_cloud()
@@ -227,6 +335,40 @@ class SinumHomeAssistantConfigFlow(ConfigFlow, domain=DOMAIN):
             description_placeholders={"device_id_example": DEVICE_ID_EXAMPLE},
         )
 
+    async def async_step_local_login(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        errors: dict[str, str] = {}
+        if user_input is not None:
+            host = str(user_input[CONF_HOST]).strip()
+            username = str(user_input["username"]).strip()
+            password = str(user_input[CONF_PASSWORD])
+            (
+                info,
+                token,
+                session_token,
+                token_id,
+                error,
+            ) = await self._validate_local_login(host, username, password)
+            if error is not None:
+                errors["base"] = error
+            elif info is not None and token is not None:
+                try:
+                    return await self._async_create_local_entry(
+                        host, token, info
+                    )
+                except AbortFlow:
+                    await self._async_delete_onboarding_token(
+                        host, session_token, token_id
+                    )
+                    raise
+
+        return self.async_show_form(
+            step_id="local_login",
+            data_schema=_local_login_schema(),
+            errors=errors,
+        )
+
     async def async_step_local(
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
@@ -238,28 +380,8 @@ class SinumHomeAssistantConfigFlow(ConfigFlow, domain=DOMAIN):
             if error is not None:
                 errors["base"] = error
             elif info is not None:
-                uid = str(info.get("uid") or "").lower()
-                unique_id = (
-                    f"local_{uid}"
-                    if uid
-                    else f"local_{normalize_local_host(host).lower()}"
-                )
-                await self.async_set_unique_id(unique_id)
-                self._abort_if_unique_id_configured()
-                hub_name = str(info.get("name") or "").strip()
-                title = (
-                    f"Sinum (local) - {hub_name}"
-                    if hub_name and hub_name.lower() != "sinum"
-                    else "Sinum (local)"
-                )
-                return self.async_create_entry(
-                    title=title,
-                    data={
-                        CONF_CONNECTION_MODE: CONNECTION_MODE_LOCAL,
-                        CONF_HOST: host,
-                        CONF_API_TOKEN: token,
-                        CONF_HUB_NAME: str(info.get("name") or ""),
-                    },
+                return await self._async_create_local_entry(
+                    host, token, info
                 )
 
         return self.async_show_form(

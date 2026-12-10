@@ -8,7 +8,10 @@ planned refactor. No credentials belong in this file.
 
 ## Current state (2026-12-10)
 
-- Released **1.22.1**; 50 releases total, Polish release notes first plus an
+- Released **1.23.0**: **local-first onboarding** is now the default (local
+  sign-in creates an integration token automatically; existing-token and cloud
+  flows remain). Cloud is a fallback for remote hubs. 41 tests.
+- Released **1.22.1**; 50+ releases total, Polish release notes first plus an
   English section.
 - Lab VM127: integration **1.22.1**, **141 entities / 50 devices**, bridge
   health `ok`, **7 mappings**, camera `camera.kamera_230_prod` (HLS + snapshot
@@ -36,11 +39,12 @@ planned refactor. No credentials belong in this file.
 ### Home Assistant integration
 
 - Domain: `sinum_home_assistant`
-- Manifest version: `1.22.1`
+- Manifest version: `1.23.0`
 - Source: `custom_components/sinum_home_assistant/`
-- Direction: **Sinum → Home Assistant** with two transports: cloud polling
-  (default) and **local LAN REST** (`connection_mode: local`, host + static
-  token), one coordinator and one normalized data model.
+- Direction: **Sinum → Home Assistant** with two transports: **local**
+  (default/recommended; REST + WebSocket, host + token, Ethernet or Wi-Fi) and
+  **cloud** (fallback; OAuth + polling), one coordinator and one normalized
+  data model.
 - Main building blocks:
   - `api.py` — cloud OAuth client and local API client
     (`SinumLocalClient`) sharing a common endpoint mixin.
