@@ -99,6 +99,65 @@ class SinumRadiatorNumber(SinumDeviceEntity, NumberEntity):
         await self.coordinator.async_request_refresh()
 
 
+class SinumAnalogOutputNumber(SinumDeviceEntity, NumberEntity):
+    """Custom-device analog output value."""
+
+    _attr_name = "Wartość"
+    _attr_native_step = 1
+    _attr_mode = NumberMode.BOX
+    _attr_icon = "mdi:analog"
+
+    def __init__(
+        self,
+        coordinator: SinumHomeAssistantCoordinator,
+        device_info: Any,
+        unique_key: str,
+        device_id: int,
+    ) -> None:
+        super().__init__(
+            coordinator,
+            device_info,
+            unique_key,
+            device_id,
+            "custom_device_module",
+        )
+
+    @property
+    def native_min_value(self) -> float:
+        return _number(self._device().get("value_minimum"), 0.0)
+
+    @property
+    def native_max_value(self) -> float:
+        maximum = _number(self._device().get("value_maximum"), 100.0)
+        return max(maximum, self.native_min_value)
+
+    @property
+    def native_value(self) -> float | None:
+        raw = self._device().get("value")
+        return float(raw) if isinstance(raw, (int, float)) else None
+
+    @property
+    def native_unit_of_measurement(self) -> str | None:
+        unit = self._device().get("unit")
+        return str(unit) if unit else None
+
+    async def async_set_native_value(self, value: float) -> None:
+        target = int(round(max(self.native_min_value, min(
+            self.native_max_value, float(value)
+        ))))
+        try:
+            await self.coordinator.client.async_post(
+                f"devices/custom-device-module/{self._device_id}"
+                "/command/set_value",
+                {"set_value": target},
+            )
+        except SinumHomeAssistantError as err:
+            raise HomeAssistantError(
+                f"Cannot set analog output: {err}"
+            ) from err
+        await self.coordinator.async_request_refresh()
+
+
 async def async_setup_entry(
     hass: HomeAssistant,
     entry: ConfigEntry,
@@ -119,6 +178,20 @@ async def async_setup_entry(
                 f"wtp_{device_id}_opening",
                 device_id,
                 "wtp",
+            )
+        )
+
+    for module_id, module in data.custom_modules.items():
+        if module.get("type") != "analog_output":
+            continue
+        entities.append(
+            SinumAnalogOutputNumber(
+                coordinator,
+                generic_device_info(
+                    entry.entry_id, "custom_device_module", module, data
+                ),
+                f"custom_module_{module_id}_value",
+                module_id,
             )
         )
 

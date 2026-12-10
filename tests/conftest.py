@@ -16,6 +16,7 @@ if "homeassistant" not in sys.modules:
 
     class Platform:
         BINARY_SENSOR = "binary_sensor"
+        BUTTON = "button"
         CAMERA = "camera"
         CLIMATE = "climate"
         COVER = "cover"

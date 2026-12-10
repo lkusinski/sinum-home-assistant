@@ -2,6 +2,14 @@
 
 All notable changes to this project will be documented in this file.
 
+## 1.20.0 — 2026-12-09
+
+- Add a `number` entity for custom-device **analog outputs** (`value`,
+  min/max and unit from the module) using the `set_value` command.
+- Add a **calibration button** for radiator actuators (WTP and custom modules).
+- Verified on lab custom modules: analog value 42/80 and calibration command;
+  cleanup after deleting the test devices.
+
 ## 1.19.0 — 2026-12-09
 
 - Expose Sinum **virtual dimmer/RGB integrators** as `light` entities:
