@@ -18,6 +18,7 @@ from .entity import (
     SinumHomeAssistantEntity,
     generic_device_info,
     hub_device_info,
+    virtual_device_info,
     wtp_device_info,
 )
 
@@ -166,6 +167,59 @@ class SinumAutomationSwitch(SinumHomeAssistantEntity, SwitchEntity):
         await self.coordinator.async_request_refresh()
 
 
+class SinumRelayIntegratorSwitch(SinumDeviceEntity, SwitchEntity):
+    """Sinum virtual relay integrator exposed as a switch."""
+
+    _attr_name = None
+    _attr_device_class = SwitchDeviceClass.SWITCH
+    _attr_icon = "mdi:electric-switch"
+
+    def __init__(
+        self,
+        coordinator: SinumHomeAssistantCoordinator,
+        device_info: Any,
+        unique_key: str,
+        device_id: int,
+    ) -> None:
+        super().__init__(
+            coordinator, device_info, unique_key, device_id, "virtual"
+        )
+
+    @property
+    def is_on(self) -> bool | None:
+        state = self._device().get("state")
+        return state if isinstance(state, bool) else None
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        attrs = dict(super().extra_state_attributes)
+        device = self._device()
+        attrs.update(
+            {
+                "blind_duration": device.get("blind_duration"),
+                "associations": device.get("associations"),
+            }
+        )
+        return attrs
+
+    async def async_turn_on(self, **kwargs: Any) -> None:
+        await self._async_command("turn_on")
+
+    async def async_turn_off(self, **kwargs: Any) -> None:
+        await self._async_command("turn_off")
+
+    async def _async_command(self, command: str) -> None:
+        try:
+            await self.coordinator.client.async_post(
+                f"devices/virtual/{self._device_id}/command/{command}", {}
+            )
+        except SinumHomeAssistantError as err:
+            raise HomeAssistantError(
+                f"Cannot control Sinum relay integrator: {err}"
+            ) from err
+        await self.coordinator.async_request_refresh()
+
+
 async def async_setup_entry(
     hass: HomeAssistant,
     entry: ConfigEntry,
@@ -208,6 +262,18 @@ async def async_setup_entry(
                     store=group,
                 )
             )
+
+    for device_id, device in data.virtual.items():
+        if device.get("type") != "relay_integrator":
+            continue
+        entities.append(
+            SinumRelayIntegratorSwitch(
+                coordinator,
+                virtual_device_info(entry.entry_id, device, data),
+                f"virtual_{device_id}_switch",
+                device_id,
+            )
+        )
 
     automation_info = hub_device_info(entry.entry_id, data)
     for automation_id in data.automations:

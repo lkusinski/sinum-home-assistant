@@ -2,6 +2,17 @@
 
 All notable changes to this project will be documented in this file.
 
+## 1.18.0 — 2026-12-09
+
+- Expose Sinum **virtual relay integrators** as `switch` entities
+  (turn_on/turn_off) and **virtual blind controller integrators** as `cover`
+  entities (open/close/position/stop; tilt when advertised).
+- Blind integrator position uses `last_set_target_opening`; commands use
+  `open`/`down`/`stop`; attributes include action_in_progress and lift/tilt
+  descriptions.
+- Verified on the lab with a relay integrator (relays 17/18) and a blind
+  integrator (WTP blind 4); cleanup after deleting both.
+
 ## 1.17.0 — 2026-12-09
 
 - Expose Sinum **virtual gates** (`garage_gate`, `sliding_gate`, `swing_gate`)

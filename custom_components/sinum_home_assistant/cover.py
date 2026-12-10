@@ -239,6 +239,127 @@ class SinumGateCover(SinumDeviceEntity, CoverEntity):
         await self.coordinator.async_request_refresh()
 
 
+class SinumBlindIntegratorCover(SinumDeviceEntity, CoverEntity):
+    """Sinum virtual blind controller integrator exposed as a cover."""
+
+    _attr_name = None
+    _attr_device_class = CoverDeviceClass.BLIND
+
+    def __init__(
+        self,
+        coordinator: SinumHomeAssistantCoordinator,
+        device_info: Any,
+        unique_key: str,
+        device_id: int,
+        has_tilt: bool,
+    ) -> None:
+        super().__init__(
+            coordinator, device_info, unique_key, device_id, "virtual"
+        )
+        self._has_tilt = has_tilt
+        features = (
+            CoverEntityFeature.OPEN
+            | CoverEntityFeature.CLOSE
+            | CoverEntityFeature.SET_POSITION
+            | CoverEntityFeature.STOP
+        )
+        if has_tilt:
+            features |= CoverEntityFeature.SET_TILT_POSITION
+        self._attr_supported_features = features
+
+    @property
+    def current_cover_position(self) -> int | None:
+        return _position(self._device().get("last_set_target_opening"))
+
+    @property
+    def current_cover_tilt_position(self) -> int | None:
+        if not self._has_tilt:
+            return None
+        return _position(self._device().get("last_set_target_tilt"))
+
+    @property
+    def is_closed(self) -> bool | None:
+        device = self._device()
+        if device.get("lift_position_description") == "all_closed":
+            return True
+        position = self.current_cover_position
+        if position is None:
+            return None
+        return position == 0
+
+    @property
+    def is_opening(self) -> bool:
+        device = self._device()
+        position = self.current_cover_position
+        return bool(device.get("action_in_progress")) and (
+            position is None or position > 0
+        )
+
+    @property
+    def is_closing(self) -> bool:
+        device = self._device()
+        return bool(device.get("action_in_progress")) and (
+            self.current_cover_position == 0
+        )
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        attrs = dict(super().extra_state_attributes)
+        device = self._device()
+        attrs.update(
+            {
+                "last_set_target_opening": device.get(
+                    "last_set_target_opening"
+                ),
+                "last_set_target_tilt": device.get("last_set_target_tilt"),
+                "action_in_progress": device.get("action_in_progress"),
+                "lift_position_description": device.get(
+                    "lift_position_description"
+                ),
+                "tilt_position_description": device.get(
+                    "tilt_position_description"
+                ),
+                "associations": device.get("associations"),
+            }
+        )
+        return attrs
+
+    async def async_open_cover(self, **kwargs: Any) -> None:
+        await self._async_command("open", {"open": 100})
+
+    async def async_close_cover(self, **kwargs: Any) -> None:
+        await self._async_command("down")
+
+    async def async_set_cover_position(self, **kwargs: Any) -> None:
+        position = _position(kwargs.get("position"))
+        if position is None:
+            return
+        await self._async_command("open", {"open": position})
+
+    async def async_stop_cover(self, **kwargs: Any) -> None:
+        await self._async_command("stop")
+
+    async def async_set_cover_tilt_position(self, **kwargs: Any) -> None:
+        tilt = _position(kwargs.get("tilt_position"))
+        if tilt is None:
+            return
+        await self._async_command("tilt", {"tilt": tilt})
+
+    async def _async_command(
+        self, command: str, payload: dict[str, Any] | None = None
+    ) -> None:
+        try:
+            await self.coordinator.client.async_post(
+                f"devices/virtual/{self._device_id}/command/{command}",
+                payload or {},
+            )
+        except SinumHomeAssistantError as err:
+            raise HomeAssistantError(
+                f"Cannot control Sinum blind integrator: {err}"
+            ) from err
+        await self.coordinator.async_request_refresh()
+
+
 async def async_setup_entry(
     hass: HomeAssistant,
     entry: ConfigEntry,
@@ -283,6 +404,20 @@ async def async_setup_entry(
                     in (device.get("labels") or []),
                 )
             )
+
+    for device_id, device in data.virtual.items():
+        if device.get("type") != "blind_controller_integrator":
+            continue
+        entities.append(
+            SinumBlindIntegratorCover(
+                coordinator,
+                virtual_device_info(entry.entry_id, device, data),
+                f"virtual_{device_id}_cover",
+                device_id,
+                has_tilt="percent_tilt_control"
+                in (device.get("labels") or []),
+            )
+        )
 
     for device_id, device in data.virtual.items():
         if device.get("type") != "gate":
