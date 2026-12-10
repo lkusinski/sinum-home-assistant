@@ -2,6 +2,18 @@
 
 All notable changes to this project will be documented in this file.
 
+## 1.27.0 — 2026-12-10
+
+- Add **automatic local/cloud transport mode** (`connection_mode: auto`):
+  local is preferred, cloud is used when local fails, and a background probe
+  returns to local when the hub is reachable again. Bridge and local event
+  stream are restarted on transport changes.
+- Add automatic onboarding/reconfigure step with both local and cloud
+  credentials.
+- Lab test: changed hub Wi-Fi IP `.241` → `.244`; HA switched to cloud with
+  0 unavailable and bridge stream connected. Restored `.241`; auto-recovery
+  returned to local. 44 tests; CI green.
+
 ## 1.26.0 — 2026-12-10
 
 - Add LoRa coverage through the generic device loops: temperature and humidity

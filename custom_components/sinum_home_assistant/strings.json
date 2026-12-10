@@ -71,6 +71,28 @@
           "password": "Password",
           "device_id": "Cloud device ID"
         }
+      },
+      "auto": {
+        "title": "Automatic (local first, cloud fallback)",
+        "description": "Store both profiles. Home Assistant prefers the local hub and falls back to Sinum Cloud if the local connection is unavailable; it returns to local automatically when the hub is reachable again.",
+        "data": {
+          "host": "Hub address (IP or host)",
+          "api_token": "Integration API token",
+          "email": "E-mail",
+          "password": "Password",
+          "device_id": "Cloud device ID"
+        }
+      },
+      "reconfigure_auto": {
+        "title": "Reconfigure automatic connection",
+        "description": "Enter both local and cloud credentials. Local is preferred; cloud is used as fallback.",
+        "data": {
+          "host": "Hub address (IP or host)",
+          "api_token": "Integration API token",
+          "email": "E-mail",
+          "password": "Password",
+          "device_id": "Cloud device ID"
+        }
       }
     },
     "error": {
@@ -108,7 +130,8 @@
       "options": {
         "local_login": "Local — sign in (recommended)",
         "local": "Local — existing token",
-        "cloud": "Sinum Cloud"
+        "cloud": "Sinum Cloud",
+        "auto": "Automatic — local first, cloud fallback"
       }
     }
   }

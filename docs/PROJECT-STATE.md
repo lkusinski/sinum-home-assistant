@@ -8,6 +8,8 @@ planned refactor. No credentials belong in this file.
 
 ## Current state (2026-12-10)
 
+- Released **1.27.0**: automatic local→cloud→local transport failover with
+  bridge/stream restart and 30 s local recovery probe; 44 tests.
 - Released **1.26.0**: LoRa temperature/humidity/opening devices plus battery
   and signal diagnostics; relay/smoke/flood/two-state already covered.
 - Released **1.25.0**: alarm zones (`alarm_control_panel`) and fan coils
@@ -46,12 +48,12 @@ planned refactor. No credentials belong in this file.
 ### Home Assistant integration
 
 - Domain: `sinum_home_assistant`
-- Manifest version: `1.26.0`
+- Manifest version: `1.27.0`
 - Source: `custom_components/sinum_home_assistant/`
-- Direction: **Sinum → Home Assistant** with two transports: **local**
-  (default/recommended; REST + WebSocket, host + token, Ethernet or Wi-Fi) and
-  **cloud** (fallback; OAuth + polling), one coordinator and one normalized
-  data model.
+- Direction: **Sinum → Home Assistant** with **local** (default/recommended;
+  REST + WebSocket, host + token, Ethernet or Wi-Fi), **cloud** (fallback;
+  OAuth + polling) and **auto** (local-first failover) transports, one
+  coordinator and one normalized data model.
 - Main building blocks:
   - `api.py` — cloud OAuth client and local API client
     (`SinumLocalClient`) sharing a common endpoint mixin.

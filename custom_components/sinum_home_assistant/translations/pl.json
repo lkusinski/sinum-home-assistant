@@ -71,6 +71,28 @@
           "password": "Hasło",
           "device_id": "Cloud device ID"
         }
+      },
+      "auto": {
+        "title": "Automatycznie (lokalnie, potem chmura)",
+        "description": "Zapisz oba profile. Home Assistant preferuje centralę lokalną i przechodzi na Sinum Cloud, gdy lokalne połączenie jest niedostępne; po powrocie centrali automatycznie wraca na lokalne.",
+        "data": {
+          "host": "Adres centrali (IP lub host)",
+          "api_token": "Token API integracji",
+          "email": "E-mail",
+          "password": "Hasło",
+          "device_id": "Cloud device ID"
+        }
+      },
+      "reconfigure_auto": {
+        "title": "Zmień połączenie automatyczne",
+        "description": "Podaj dane lokalne i chmurowe. Lokalne jest preferowane; chmura działa jako fallback.",
+        "data": {
+          "host": "Adres centrali (IP lub host)",
+          "api_token": "Token API integracji",
+          "email": "E-mail",
+          "password": "Hasło",
+          "device_id": "Cloud device ID"
+        }
       }
     },
     "error": {
@@ -108,7 +130,8 @@
       "options": {
         "local_login": "Lokalnie — zaloguj się (zalecane)",
         "local": "Lokalnie — istniejący token",
-        "cloud": "Chmura Sinum"
+        "cloud": "Chmura Sinum",
+        "auto": "Automatycznie — lokalnie, potem chmura"
       }
     }
   }

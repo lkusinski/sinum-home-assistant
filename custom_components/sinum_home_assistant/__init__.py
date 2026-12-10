@@ -27,6 +27,7 @@ from .const import (
     CONF_EMAIL,
     CONF_HOST,
     CONF_REFRESH_TOKEN,
+    CONNECTION_MODE_AUTO,
     CONNECTION_MODE_LOCAL,
     DEFAULT_CONNECTION_MODE,
     DOMAIN,
@@ -45,6 +46,7 @@ from .entity import (
 )
 from .local_stream import SinumLocalStream
 from .services import async_setup_services, async_unload_services
+from .transport import SinumTransportManager
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -70,7 +72,35 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         )
 
     mode = entry.data.get(CONF_CONNECTION_MODE, DEFAULT_CONNECTION_MODE)
-    if mode == CONNECTION_MODE_LOCAL:
+    local_stream = None
+    bridge = None
+    transport: SinumTransportManager | None = None
+
+    if mode == CONNECTION_MODE_AUTO:
+        local_client = SinumLocalClient(
+            async_get_clientsession(hass),
+            host=str(entry.data.get(CONF_HOST, "")),
+            token=str(entry.data.get(CONF_API_TOKEN, "")),
+        )
+        cloud_client = SinumHomeAssistantClient(
+            async_get_clientsession(hass),
+            email=entry.data[CONF_EMAIL],
+            device_id=entry.data[CONF_DEVICE_ID],
+            refresh_token=entry.data.get(CONF_REFRESH_TOKEN),
+            token_update=_store_refresh_token,
+        )
+        active = "local"
+        try:
+            await local_client.async_ensure_token()
+            await local_client.async_get_info()
+        except (SinumAuthError, SinumHomeAssistantError):
+            active = "cloud"
+            await cloud_client.async_ensure_token()
+        transport = SinumTransportManager(
+            local_client, cloud_client, active
+        )
+        client: Any = transport
+    elif mode == CONNECTION_MODE_LOCAL:
         client = SinumLocalClient(
             async_get_clientsession(hass),
             host=str(entry.data.get(CONF_HOST, "")),
@@ -93,22 +123,81 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         raise ConfigEntryNotReady(str(err)) from err
 
     coordinator = SinumHomeAssistantCoordinator(hass, entry, client)
+    if transport is not None:
+        coordinator.transport = transport
     await coordinator.async_config_entry_first_refresh()
 
     entry.runtime_data = coordinator
-    if mode == CONNECTION_MODE_LOCAL:
-        local_stream = SinumLocalStream(hass, client, coordinator)
+
+    async def _async_start_local_stream() -> None:
+        nonlocal local_stream
+        if transport is not None:
+            if transport.active != "local":
+                return
+            local_client = transport.local_client
+        elif mode == CONNECTION_MODE_LOCAL:
+            local_client = client
+        else:
+            return
+        local_stream = SinumLocalStream(
+            hass, local_client, coordinator
+        )
         coordinator.local_stream = local_stream
         await local_stream.async_start()
 
-        async def _async_stop_local_stream(_event: Event) -> None:
+    async def _async_stop_local_stream() -> None:
+        nonlocal local_stream
+        if local_stream is not None:
             await local_stream.async_stop()
+            local_stream = None
+            coordinator.local_stream = None
 
-        entry.async_on_unload(
-            hass.bus.async_listen_once(
-                EVENT_HOMEASSISTANT_STOP, _async_stop_local_stream
-            )
+    async def _async_start_bridge() -> None:
+        nonlocal bridge
+        if not coordinator.options.get(CONF_BRIDGE_ENABLED, True):
+            return
+        bridge = SinumBridge(hass, entry, client)
+        coordinator.bridge = bridge
+        try:
+            await bridge.async_start()
+        except Exception:
+            _LOGGER.exception("Cannot start Sinum bridge")
+            await bridge.async_stop()
+            bridge = None
+            coordinator.bridge = None
+
+    async def _async_stop_bridge() -> None:
+        nonlocal bridge
+        if bridge is not None:
+            await bridge.async_stop()
+            bridge = None
+            coordinator.bridge = None
+
+    async def _async_apply_transport(_target: str) -> None:
+        await _async_stop_local_stream()
+        await _async_stop_bridge()
+        if transport is not None and transport.active == "local":
+            await _async_start_local_stream()
+        await _async_start_bridge()
+        coordinator.async_set_updated_data(coordinator.data)
+
+    if transport is not None:
+        transport.bind_switch(_async_apply_transport)
+
+    await _async_start_local_stream()
+
+    async def _async_stop_runtime(_event: Event) -> None:
+        if transport is not None:
+            await transport.async_stop()
+        await _async_stop_local_stream()
+        await _async_stop_bridge()
+
+    entry.async_on_unload(
+        hass.bus.async_listen_once(
+            EVENT_HOMEASSISTANT_STOP, _async_stop_runtime
         )
+    )
+    area_signature: set[tuple[str, str]] | None = None
     area_signature: set[tuple[str, str]] | None = None
     async_ensure_device_hierarchy(
         hass, entry, coordinator.data, coordinator.enable_system_modules
@@ -131,24 +220,19 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     await async_assign_areas(hass, entry, coordinator.data)
     area_signature = set(coordinator.data.area_names.items())
 
-    if coordinator.options.get(CONF_BRIDGE_ENABLED, True):
-        bridge = SinumBridge(hass, entry, client)
-        coordinator.bridge = bridge
-        try:
-            await bridge.async_start()
-        except Exception:
-            _LOGGER.exception("Cannot start Sinum bridge")
-            await bridge.async_stop()
-            coordinator.bridge = None
-        else:
-            async def _async_stop_bridge(_event: Event) -> None:
-                await bridge.async_stop()
+    await _async_start_bridge()
+    if bridge is not None:
+        async def _async_stop_bridge_event(_event: Event) -> None:
+            await _async_stop_bridge()
 
-            entry.async_on_unload(
-                hass.bus.async_listen_once(
-                    EVENT_HOMEASSISTANT_STOP, _async_stop_bridge
-                )
+        entry.async_on_unload(
+            hass.bus.async_listen_once(
+                EVENT_HOMEASSISTANT_STOP, _async_stop_bridge_event
             )
+        )
+    if transport is not None:
+        await transport.async_start_recovery()
+        entry.async_on_unload(transport.async_stop)
 
     @callback
     def _handle_area_update() -> None:
@@ -170,6 +254,9 @@ async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     """Unload a Sinum Home Assistant config entry."""
 
     coordinator: SinumHomeAssistantCoordinator | None = entry.runtime_data
+    transport = getattr(coordinator, "transport", None)
+    if transport is not None:
+        await transport.async_stop()
     local_stream = getattr(coordinator, "local_stream", None)
     if local_stream is not None:
         await local_stream.async_stop()

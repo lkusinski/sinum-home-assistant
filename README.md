@@ -11,7 +11,7 @@
 
 **Sinum Home Assistant** to niezależna, zaawansowana integracja dla central i automatyki domowej **Sinum** firmy **TECH Sterowniki**.
 
-Integracja obsługuje dwa transporty: **lokalne API centrali** (domyślnie i zalecane, jeśli centrala jest w tej samej sieci — Ethernet lub Wi-Fi; REST + WebSocket) oraz **chmurę Sinum Cloud API** (fallback dla central zdalnych lub gdy lokalne API jest niedostępne). Automatycznie mapuje pokoje 1:1 na obszary Home Assistant i udostępnia natywne encje klimatu, pogody, przekaźników, rolet, kamer, scen, automacji, harmonogramów, diagnostyki (w tym baterii/sygnału WTP) oraz aktualizacji oprogramowania. Zawiera także wbudowany, działający asynchronicznie dwukierunkowy most **Home Assistant / Zigbee2MQTT ↔ Sinum** (`SinumBridge`) z tłumieniem echa, push w czasie rzeczywistym i obsługą świateł, rolet, kontaktronów, bram, czujników i klimatyzacji.
+Integracja obsługuje **lokalne API centrali** (domyślnie i zalecane, jeśli centrala jest w tej samej sieci — Ethernet lub Wi-Fi; REST + WebSocket), **chmurę Sinum Cloud API** jako fallback oraz **tryb automatyczny** (local-first z fallbackiem do chmury i powrotem do local). Automatycznie mapuje pokoje 1:1 na obszary Home Assistant i udostępnia natywne encje klimatu, pogody, przekaźników, rolet, kamer, scen, automacji, harmonogramów, diagnostyki (w tym baterii/sygnału WTP) oraz aktualizacji oprogramowania. Zawiera także wbudowany, działający asynchronicznie dwukierunkowy most **Home Assistant / Zigbee2MQTT ↔ Sinum** (`SinumBridge`) z tłumieniem echa, push w czasie rzeczywistym i obsługą świateł, rolet, kontaktronów, bram, czujników i klimatyzacji.
 
 ---
 
@@ -33,7 +33,7 @@ Integracja obsługuje dwa transporty: **lokalne API centrali** (domyślnie i zal
 
 ## Główne możliwości
 
-- **Dwa transporty: lokalny i chmurowy**: Domyślnie **lokalne połączenie** z centralą (Ethernet lub Wi-Fi) — bezpośredni REST + WebSocket, ~1 s odświeżania i brak zależności od chmury. Chmura Sinum pozostaje fallbackiem dla central zdalnych; ten sam model danych i encje.
+- **Transporty: lokalny, chmurowy i auto**: Domyślnie **lokalne połączenie** z centralą (Ethernet lub Wi-Fi) — bezpośredni REST + WebSocket, ~1 s odświeżania i brak zależności od chmury. Chmura Sinum pozostaje fallbackiem; tryb **auto** preferuje local, przełącza się na cloud przy awarii i wraca do local po odzyskaniu sieci. Ten sam model danych i encje.
 - **Natywne rolety (`cover`)**: Sterowanie `blind_controller` (WTP/SBUS/SLink): otwórz/zamknij, pozycja 0–100%, stop i tilt.
 - **Głowica grzejnikowa (`number`)**: `radiator_actuator` — otwarcie zaworu 0–100% (`opening`) dla WTP i modułów custom; sensory `opening`/`valve_temperature`, atrybuty min/max/emergency/bateria/sygnał.
 - **Analog output (`number`)** i **kalibracja głowicy (`button`)**: wartość analogowa custom device (min/max/jednostka) oraz przycisk kalibracji `radiator_actuator` (WTP i moduły custom).
@@ -67,6 +67,7 @@ Poniższa macierz przedstawia rzeczywisty, rzetelny stan wdrożenia — bez kolo
 | Funkcja / Komponent | Status | Środowisko weryfikacji | Szczegóły i uwagi |
 |---|:---:|---|---|
 | **Chmura Sinum Cloud API & OAuth2** | ✅ Przetestowane | Fizyczna instalacja domowa | Fallback dla central zdalnych: logowanie, odnawianie `refresh_token`, obsługa błędów sieci i restartów. |
+| **Auto failover local ↔ cloud** | ✅ Przetestowane | Dedykowany lab LAN/WiFi | Local-first, cloud przy awarii, powrót do local po odzyskaniu; restart mostu/streamu. Test `.241→.244→.241`. |
 | **Lokalne API (`connection_mode: local`)** | ✅ Przetestowane / domyślne | Dedykowany lab LAN/WiFi | REST `/api/v1` + token integracji (auto-token przez login lub istniejący token); na `sinum_lite` **141 encji / 50 urządzeń**, zapis i push WebSocket (~1 s). Wybór Ethernet/Wi-Fi jest po stronie centrali. |
 | **Reconfigure połączenia** | ✅ Przetestowane | Dedykowany lab LAN | Zmiana trybu/hosta/tokenu bez usuwania wpisu; encje, urządzenia i mapowania mostu zachowane. |
 | **Natywne rolety (`cover`)** | ✅ Przetestowane | Dedykowany lab LAN | `blind_controller` (WTP/SBUS/SLink): open/close/position/stop/tilt. Pozycja przez `target_opening`/`target_tilt`, stop komendą. |
@@ -206,7 +207,8 @@ W kreatorze konfiguracji (UI) najpierw wybierz **tryb połączenia**:
    HA loguje się jednorazowo, tworzy token integracji „Home Assistant” i zapisuje **tylko token**.
 2. **Lokalnie — istniejący token** — podaj adres centrali i statyczny token z UI:
    *Ustawienia → System → Integracje → Dodaj token integracji*.
-3. **Chmura Sinum (fallback)** — dla central zdalnych lub gdy lokalne API jest niedostępne:
+3. **Automatycznie (local → cloud → local)** — podaj dane lokalne i chmurowe; HA preferuje local, a przy awarii przełącza się na cloud i wraca do local po odzyskaniu centrali.
+4. **Chmura Sinum (fallback)** — dla central zdalnych lub gdy lokalne API jest niedostępne:
    - **e-mail** i **hasło** do konta Sinum,
    - **cloud device ID (`uid`)** z aplikacji/ustawień centrali.
 
@@ -348,11 +350,11 @@ Więcej informacji technicznych i poradników znajduje się w katalogu `docs/`:
 
 **Sinum Home Assistant** is a native, comprehensive Home Assistant integration for **Sinum** heating and home automation systems manufactured by **TECH Sterowniki**.
 
-It supports two transports: the **local hub API** (default and recommended when Home Assistant and the hub share a network, over Ethernet or Wi-Fi; REST + WebSocket) and the **Sinum Cloud API** (fallback for remote hubs or when the local API is unavailable). It maps rooms 1:1 to Home Assistant Areas and provides native entities for climate, weather, relays, covers, cameras, scenes, automations, schedules, diagnostics (including WTP battery/signal) and firmware updates. It also includes an asynchronous, real-time bidirectional **Home Assistant / Zigbee2MQTT ↔ Sinum bridge** (`SinumBridge`) with echo suppression and support for lights, covers, contacts, gates, sensors and AC.
+It supports the **local hub API** (default and recommended when Home Assistant and the hub share a network, over Ethernet or Wi-Fi; REST + WebSocket), the **Sinum Cloud API** as fallback, and an **automatic mode** (local-first, cloud failover, automatic return to local). It maps rooms 1:1 to Home Assistant Areas and provides native entities for climate, weather, relays, covers, cameras, scenes, automations, schedules, diagnostics (including WTP battery/signal) and firmware updates. It also includes an asynchronous, real-time bidirectional **Home Assistant / Zigbee2MQTT ↔ Sinum bridge** (`SinumBridge`) with echo suppression and support for lights, covers, contacts, gates, sensors and AC.
 
 ### Key Features
 
-- **Local and cloud transports**: Local connection is the default and is recommended when the hub is on the same network (Ethernet or Wi-Fi); it provides direct REST + WebSocket and ~1 s updates without cloud dependency. Cloud remains a fallback for remote hubs, with the same data model and entities.
+- **Local, cloud and automatic transports**: Local connection is the default and is recommended when the hub is on the same network (Ethernet or Wi-Fi); it provides direct REST + WebSocket and ~1 s updates without cloud dependency. Cloud remains a fallback; automatic mode switches local→cloud on failure and returns to local when the hub recovers.
 - **Native Covers**: `blind_controller` devices (WTP/SBUS/SLink) with open/close, position 0–100%, stop and tilt.
 - **Analog output and radiator calibration**: a `number` for custom analog outputs and a calibration `button` for radiator actuators.
 - **Button events (`event`)**: physical WTP/SBUS buttons exposed as `pressed` events with action/counter attributes.

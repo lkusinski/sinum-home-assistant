@@ -29,6 +29,7 @@ from .const import (
     DOMAIN,
 )
 from .data import SinumHomeAssistantData, build_data
+from .transport import CLOUD, LOCAL, SinumTransportManager
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -63,6 +64,7 @@ class SinumHomeAssistantCoordinator(DataUpdateCoordinator[SinumHomeAssistantData
         self._energy_at = 0.0
         self._known_keys: set[tuple[str, int]] | None = None
         self._reload_requested = False
+        self.transport: SinumTransportManager | None = None
         super().__init__(
             hass,
             _LOGGER,
@@ -121,6 +123,20 @@ class SinumHomeAssistantCoordinator(DataUpdateCoordinator[SinumHomeAssistantData
                 raise ConfigEntryAuthFailed(str(err)) from err
             except (SinumHomeAssistantError, TimeoutError, OSError) as err:
                 last_error = err
+                switched = False
+                if self.transport is not None and self.transport.is_auto:
+                    if self.transport.active == LOCAL:
+                        switched = await self.transport.async_switch(
+                            CLOUD, f"local error: {err}"
+                        )
+                    elif self.transport.active == CLOUD:
+                        switched = await self.transport.async_recover_local()
+                if switched:
+                    _LOGGER.warning(
+                        "Sinum transport failover after core error: %s", err
+                    )
+                    if attempt < 2:
+                        continue
                 if attempt < 2:
                     _LOGGER.debug(
                         "Sinum core request failed (attempt %s): %s",
