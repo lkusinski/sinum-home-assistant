@@ -147,6 +147,19 @@ def _scale_factor(value: Any, factor: float | None) -> Any:
 
 
 # Extra WTP device types. Values are only created when the field exists.
+LORA_SENSOR_SPECS: dict[str, list[tuple]] = {
+    "temperature_sensor": [
+        ("temperature", TEMPERATURE, SensorDeviceClass.TEMPERATURE,
+         UnitOfTemperature.CELSIUS, TEMP_SCALE, 1,
+         SensorStateClass.MEASUREMENT),
+    ],
+    "humidity_sensor": [
+        ("humidity", HUMIDITY, SensorDeviceClass.HUMIDITY, PERCENTAGE,
+         TEMP_SCALE, 1, SensorStateClass.MEASUREMENT),
+    ],
+}
+
+
 WTP_SENSOR_SPECS: dict[str, list[tuple]] = {
     "pressure_sensor": [
         ("pressure", "Ciśnienie", SensorDeviceClass.PRESSURE,
@@ -959,11 +972,12 @@ async def async_setup_entry(
                         precision=1,
                     )
                 )
-            sensor_specs = (
-                {**WTP_SENSOR_SPECS, **MODULE_SENSOR_SPECS}
-                if group == "custom_device_module"
-                else WTP_SENSOR_SPECS
-            )
+            if group == "custom_device_module":
+                sensor_specs = {**WTP_SENSOR_SPECS, **MODULE_SENSOR_SPECS}
+            elif group == "lora":
+                sensor_specs = {**WTP_SENSOR_SPECS, **LORA_SENSOR_SPECS}
+            else:
+                sensor_specs = WTP_SENSOR_SPECS
             for key, name, device_class, unit, factor, precision, state_class in (
                 sensor_specs.get(device.get("type"), [])
             ):
@@ -988,6 +1002,40 @@ async def async_setup_entry(
                         state_class=state_class,
                         unit=unit or device.get("unit"),
                         precision=precision,
+                    )
+                )
+            if group == "lora" and device.get("battery") is not None:
+                entities.append(
+                    SinumDeviceSensor(
+                        coordinator,
+                        info,
+                        f"{group}_{device_id}_battery",
+                        device_id,
+                        group,
+                        BATTERY,
+                        lambda d: d.get("battery"),
+                        device_class=SensorDeviceClass.BATTERY,
+                        state_class=SensorStateClass.MEASUREMENT,
+                        unit=PERCENTAGE,
+                        entity_category=EntityCategory.DIAGNOSTIC,
+                        precision=0,
+                    )
+                )
+            if group == "lora" and device.get("signal") is not None:
+                entities.append(
+                    SinumDeviceSensor(
+                        coordinator,
+                        info,
+                        f"{group}_{device_id}_signal",
+                        device_id,
+                        group,
+                        SIGNAL,
+                        lambda d: d.get("signal"),
+                        state_class=SensorStateClass.MEASUREMENT,
+                        unit=PERCENTAGE,
+                        icon="mdi:wifi",
+                        entity_category=EntityCategory.DIAGNOSTIC,
+                        precision=0,
                     )
                 )
             if device.get("signal") is not None:

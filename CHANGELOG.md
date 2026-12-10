@@ -2,6 +2,16 @@
 
 All notable changes to this project will be documented in this file.
 
+## 1.26.0 — 2026-12-10
+
+- Add LoRa coverage through the generic device loops: temperature and humidity
+  sensors, opening sensors, battery and signal diagnostics. Existing LoRa
+  smoke, flood, two-state input and relay devices are now fully exposed too.
+- Validated against an isolated mock hub with seven LoRa devices; relay
+  on/off and all sensor states verified. Mock removed; real lab remained at
+  0 unavailable.
+- 41 tests; CI green.
+
 ## 1.25.0 — 2026-12-10
 
 - Add **`alarm_control_panel`** for Satel alarm zones: armed/disarmed/triggered

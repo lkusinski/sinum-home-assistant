@@ -64,6 +64,13 @@ WTP_BINARY_SPECS: dict[str, list[tuple]] = {
 }
 
 
+LORA_BINARY_SPECS: dict[str, list[tuple]] = {
+    "opening_sensor": [
+        ("open", OPENING, BinarySensorDeviceClass.WINDOW),
+    ],
+}
+
+
 MODULE_BINARY_SPECS = {
     **WTP_BINARY_SPECS,
     "opening_sensor": [
@@ -332,11 +339,12 @@ async def async_setup_entry(
                     ),
                 ]
             )
-            binary_specs = (
-                MODULE_BINARY_SPECS
-                if group == "custom_device_module"
-                else WTP_BINARY_SPECS
-            )
+            if group == "custom_device_module":
+                binary_specs = MODULE_BINARY_SPECS
+            elif group == "lora":
+                binary_specs = {**WTP_BINARY_SPECS, **LORA_BINARY_SPECS}
+            else:
+                binary_specs = WTP_BINARY_SPECS
             for key, name, device_class in binary_specs.get(
                 device.get("type"), []
             ):

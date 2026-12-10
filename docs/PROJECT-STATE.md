@@ -8,6 +8,8 @@ planned refactor. No credentials belong in this file.
 
 ## Current state (2026-12-10)
 
+- Released **1.26.0**: LoRa temperature/humidity/opening devices plus battery
+  and signal diagnostics; relay/smoke/flood/two-state already covered.
 - Released **1.25.0**: alarm zones (`alarm_control_panel`) and fan coils
   (`fan`) with virtual mock-hub tests. 41 tests.
 - Released **1.24.0**: local bridge consumes `/api/v1/ws` for Sinum→HA
@@ -44,7 +46,7 @@ planned refactor. No credentials belong in this file.
 ### Home Assistant integration
 
 - Domain: `sinum_home_assistant`
-- Manifest version: `1.25.0`
+- Manifest version: `1.26.0`
 - Source: `custom_components/sinum_home_assistant/`
 - Direction: **Sinum → Home Assistant** with two transports: **local**
   (default/recommended; REST + WebSocket, host + token, Ethernet or Wi-Fi) and

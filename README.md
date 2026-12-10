@@ -104,6 +104,7 @@ Poniższa macierz przedstawia rzeczywisty, rzetelny stan wdrożenia — bez kolo
 | **Klimatyzator (moduł AC → HA)** | ✅ LAB Bench | Moduł AC 1 (LAB) | Tryby off/auto/cool/heat/fan/dry, nastawa, prędkość wentylatora; testowo sterowany z HA. |
 | **Alarm Satel (`alarm_control_panel`)** | 🧪 Mock LAB | Wirtualne `alarm_zone` | Stany armed/disarmed/triggered, arm/disarm z PIN; test end-to-end na mocku (brak fizycznej Satel). |
 | **Fan coil (`fan`)** | 🧪 Mock LAB | Wirtualny `fan_coil` SBus | Stan/bieg, turn_on/off, boost; test end-to-end na mocku (brak fizycznego fan coila). |
+| **LoRa (`sensor`/`binary_sensor`/`switch`)** | 🧪 Mock LAB | Wirtualne urządzenia LoRa | Temperatura, wilgotność, kontaktron, zalanie, dym, wejście i przekaźnik; test na mocku 7 urządzeń. |
 | **Most pompy ciepła (heat_pump)** | ✅ LAB Bench | Moduł heat_pump + zdalny climate | `enabled` i temperatura zadana w obie strony; test na module LAB. |
 | **Status prac serwisowych Sinum** | ✅ LAB Bench | Chmura Sinum | `binary_sensor` `Prace serwisowe` z `serviceStatus`, `from`, `to`, `message`. |
 | **Wszystkie 11 kontrolek UI Sinum** | 🧪 LAB Bench | Wirtualna centrala / LAB | `text`, `switcher`, `progress_bar`, `slider`, `button`, `combo_box`, `device_selector`, `schedule_selector`, `time_picker`, `date_picker`, `color_picker`. |
@@ -253,7 +254,7 @@ Integracja udostępnia następujące platformy:
   - W atrybutach: przypisane przekaźniki grzewcze, ich stany oraz wiek ostatniej zmiany.
 - **`weather`**: Pełna prognoza pogody dla lokalizacji centrali.
   - Stan bieżący, prognoza godzinowa i prognoza dzienna.
-- **`sensor`**: Temperatura, wilgotność, poziom baterii, jakość sygnału radiowego, czasy pracy centrali, adres IP, opóźnienie sieciowe, harmonogramy.
+- **`sensor`**: Temperatura, wilgotność, poziom baterii, jakość sygnału radiowego, czasy pracy centrali, adres IP, opóźnienie sieciowe, harmonogramy; także sensory LoRa (temperatura/wilgotność/bateria/sygnał).
 - **`binary_sensor`**: Stan otwarcia okien (kontaktrony), stan aktywności grzania/chłodzenia, osiągnięcie temperatury docelowej, ostrzeżenia systemowe oraz bezpieczny stan przekaźników strefowych.
 - **`switch`**: Niezależne, wolne wyjścia przekaźnikowe centrali Sinum oraz moduły relay.
 - **`cover`**: Rolety `blind_controller` (WTP/SBUS/SLink) — pozycja, stop, tilt — oraz wirtualne bramy (`gate`).
