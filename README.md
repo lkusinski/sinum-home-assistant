@@ -80,6 +80,7 @@ Poniższa macierz przedstawia rzeczywisty, rzetelny stan wdrożenia — bez kolo
 | **Zdarzenia przycisków (`event`)** | ✅ Entity / ⏳ fizyczny test | Dedykowany lab LAN | Przyciski WTP jako `event` (`pressed`, action/buttons_count); encje utworzone; test fizycznego naciśnięcia do wykonania. |
 | **Sceny i automacje Sinum** | ✅ Przetestowane | Dedykowany lab LAN | Sceny jako encje `scene` (`activate`), automacje jako `switch` (`enable`/`disable`), z atrybutami enabled/banned/błędy. |
 | **Lokalny push WebSocket** | ✅ Przetestowane | Dedykowany lab LAN | `ws://<host>/api/v1/ws`; zdarzenia device/scene/automation odświeżają encje w ~1 s, z reconnectem. |
+| **Lifecycle mapowań mostu** | ✅ Przetestowane | Dedykowany lab LAN | Od 1.22.0 most prune mapowania po zdjęciu etykiety z encji/urządzenia i usuwa urządzenia `integration_uid: z2m-bridge`; test `switch.ac` 7→6→7 (stare `HA · AC` id 10 usunięte, nowe id 28). |
 | **Obszary (Areas) 1:1 z pokojami Sinum** | ✅ Przetestowane | Fizyczna instalacja domowa | 9 pokoi zmapowanych automatycznie, przypięte sensory temp/wilgotności. |
 | **Termostaty pokojowe i WTP (`climate`)** | ✅ Przetestowane | Fizyczna instalacja domowa | Odczyt temp, nastawa zadana (krok 0.5 °C), `hvac_action` (heating/idle/off). |
 | **Stacja pogodowa & prognoza (`weather`)** | ✅ Przetestowane | Fizyczna instalacja domowa | Warunki bieżące, prognoza godzinowa i dzienna, indeks UV, ciśnienie, wiatr. |

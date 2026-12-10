@@ -1,17 +1,39 @@
 # Project state and refactor plan
 
-Last updated: 2026-12-03 09:10 CET (Europe/Warsaw)
+Last updated: 2026-12-10 01:44 CET (Europe/Warsaw)
 
 This document is the hand-off snapshot for the current work. It separates the
 Home Assistant integration from the experimental Z2M/HA bridge and records the
 planned refactor. No credentials belong in this file.
+
+## Current state (2026-12-10)
+
+- Released **1.22.1**; 50 releases total, Polish release notes first plus an
+  English section.
+- Lab VM127: integration **1.22.1**, **141 entities / 50 devices**, bridge
+  health `ok`, **7 mappings**, camera `camera.kamera_230_prod` (HLS + snapshot
+  from substream), `sensor.sinum_lab_temperature` 21.0, Ethernet primary.
+- **1.22.0** added bridge mapping lifecycle: mappings are pruned when the
+  selection label (`sinumbridge`, legacy `sinum`) is removed from the entity
+  or its device; bridge-owned Sinum virtual devices (`integration_uid:
+  z2m-bridge`) are deleted. Lab test: `switch.ac` 7→6→7 mappings, old
+  `HA · AC` id 10 removed, new id 28.
+- Brand assets fixed: `logo.png` 512×256, `logo@2x.png` 1024×512; hassfest
+  brand annotation gone.
+- **1.22.1** adds manifest `categories` and sorted keys; HACS categories note
+  gone. CI (lint, tests, hassfest, HACS) green; 38 tests.
+- Remaining paths are hardware/physical: pair the radiator actuator, alarm
+  (Satel), fan coil, OCPP (FW 1.26), LoRa/Modbus/SLink/TECH, WebRTC/NVR/
+  intercom, FZ-02 blind without a motor. Main HEVC snapshot still 500;
+  substream works.
+
 
 ## Components
 
 ### Home Assistant integration
 
 - Domain: `sinum_home_assistant`
-- Manifest version: `1.14.0`
+- Manifest version: `1.22.1`
 - Source: `custom_components/sinum_home_assistant/`
 - Direction: **Sinum → Home Assistant** with two transports: cloud polling
   (default) and **local LAN REST** (`connection_mode: local`, host + static
