@@ -2,6 +2,16 @@
 
 All notable changes to this project will be documented in this file.
 
+## 1.21.0 — 2026-12-09
+
+- Expose physical WTP/SBUS **buttons** as Home Assistant `event` entities
+  (`pressed` with `action` and `buttons_count` attributes), detected on
+  coordinator/WebSocket updates.
+- Switch native blind covers to the documented **POST commands**
+  (`up`/`down`/`open`/`tilt`/`stop`) instead of property PATCHes, aligning with
+  firmware 1.26 while remaining compatible with 1.24.
+- Remove duplicate dark brand assets (hassfest annotation).
+
 ## 1.20.0 — 2026-12-09
 
 - Add a `number` entity for custom-device **analog outputs** (`value`,

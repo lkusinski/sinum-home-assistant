@@ -20,6 +20,7 @@ if "homeassistant" not in sys.modules:
         CAMERA = "camera"
         CLIMATE = "climate"
         COVER = "cover"
+        EVENT = "event"
         LIGHT = "light"
         LOCK = "lock"
         NUMBER = "number"

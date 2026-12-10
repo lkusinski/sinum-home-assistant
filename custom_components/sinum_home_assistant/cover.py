@@ -100,16 +100,16 @@ class SinumBlindCover(SinumDeviceEntity, CoverEntity):
         return attrs
 
     async def async_open_cover(self, **kwargs: Any) -> None:
-        await self._async_set_position(100)
+        await self._async_command("up")
 
     async def async_close_cover(self, **kwargs: Any) -> None:
-        await self._async_set_position(0)
+        await self._async_command("down")
 
     async def async_set_cover_position(self, **kwargs: Any) -> None:
         position = _position(kwargs.get("position"))
         if position is None:
             return
-        await self._async_set_position(position)
+        await self._async_command("open", {"open": position})
 
     async def async_stop_cover(self, **kwargs: Any) -> None:
         await self._async_command("stop")
@@ -118,28 +118,16 @@ class SinumBlindCover(SinumDeviceEntity, CoverEntity):
         tilt = _position(kwargs.get("tilt_position"))
         if tilt is None:
             return
-        await self._async_patch({"target_tilt": tilt})
+        await self._async_command("tilt", {"tilt": tilt})
 
-    async def _async_set_position(self, position: int) -> None:
-        await self._async_patch({"target_opening": position})
-
-    async def _async_patch(self, payload: dict[str, Any]) -> None:
-        try:
-            await self.coordinator.client.async_patch_device(
-                self._device_class, self._device_id, payload
-            )
-        except SinumHomeAssistantError as err:
-            raise HomeAssistantError(
-                f"Cannot control Sinum blind: {err}"
-            ) from err
-        await self.coordinator.async_request_refresh()
-
-    async def _async_command(self, command: str) -> None:
+    async def _async_command(
+        self, command: str, payload: dict[str, Any] | None = None
+    ) -> None:
         try:
             await self.coordinator.client.async_post(
                 f"devices/{self._device_class}/{self._device_id}"
                 f"/command/{command}",
-                {},
+                payload or {},
             )
         except SinumHomeAssistantError as err:
             raise HomeAssistantError(

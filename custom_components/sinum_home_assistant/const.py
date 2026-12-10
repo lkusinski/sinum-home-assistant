@@ -47,6 +47,7 @@ PLATFORMS: tuple[Platform, ...] = (
     Platform.CAMERA,
     Platform.CLIMATE,
     Platform.COVER,
+    Platform.EVENT,
     Platform.LIGHT,
     Platform.LOCK,
     Platform.NUMBER,

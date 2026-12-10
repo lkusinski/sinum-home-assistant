@@ -22,7 +22,7 @@ planned refactor. No credentials belong in this file.
   - `coordinator.py` — 15–300 s polling (default 30 s).
   - `data.py` — normalized Sinum device groups; filters `integration_uid:
     z2m-bridge` so bridge-owned virtual devices do not come back to HA.
-  - `climate.py`, `cover.py` (blinds, gates, blind integrators), `camera.py`, `lock.py`, `number.py` (radiator + analog output), `light.py` (modules + dimmer/RGB integrators), `button.py` (radiator calibration),
+  - `climate.py`, `cover.py` (blinds, gates, blind integrators), `camera.py`, `lock.py`, `number.py` (radiator + analog output), `light.py` (modules + dimmer/RGB integrators), `button.py` (radiator calibration), `event.py` (buttons), `event.py` (WTP/SBUS buttons),
     `sensor.py`, `binary_sensor.py`, `switch.py`, `scene.py`, `update.py`,
     `weather.py` — entity platforms.
   - `camera_utils.py` — pure camera stream URL and snapshot helpers.
