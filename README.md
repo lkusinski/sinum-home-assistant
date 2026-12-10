@@ -88,7 +88,7 @@ Poniższa macierz przedstawia rzeczywisty, rzetelny stan wdrożenia — bez kolo
 | **Stacja pogodowa & prognoza (`weather`)** | ✅ Przetestowane | Fizyczna instalacja domowa | Warunki bieżące, prognoza godzinowa i dzienna, indeks UV, ciśnienie, wiatr. |
 | **Wolne przekaźniki centrali (`switch`)** | ✅ Przetestowane | Fizyczna instalacja domowa | Sterowanie ON/OFF wolnymi wyjściami przekaźnikowymi centrali. |
 | **Przekaźniki termostatów (strefowe)** | ✅ Przetestowane | Fizyczna instalacja domowa | Wyłącznie odczyt jako `binary_sensor` + atrybuty. Chmura Sinum odrzuca bezpośrednie przełączanie. |
-| **Aktualizacje firmware (`update`)** | ✅ Przetestowane | Fizyczna instalacja domowa | Odczyt wersji zainstalowanej i najnowszej w chmurze. Fizyczna instalacja z aplikacji Sinum. |
+| **Aktualizacje firmware (`update`)** | ✅ Odczyt / ✅ SBUS install | Lab + mock | Odczyt wersji; SBUS/SLink/system modules mogą rozpocząć update z HA. WTP: tylko aplikacja Sinum (brak endpointu lokalnego). Audyt: `docs/DIAGNOSTICS-AUDIT.md`. |
 | **Harmonogramy termiczne** | ✅ Przetestowane | Fizyczna instalacja domowa | Encje sensora temperatury harmonogramu i binary_sensor aktywności. |
 | **Most: Żarówki Z2M/HA (`color_picker`)** | ✅ Przetestowane | Fizyczna instalacja domowa | Dwukierunkowe sterowanie: on/off, jasność, kolor RGB, temperatura barwowa (Kelvin). |
 | **Most: Kontaktrony drzwi/okien** | ✅ Przetestowane | Fizyczna instalacja domowa | Zmiana stanu w HA aktualizuje widget tekstowy w Sinum (`Otwarte`/`Zamknięte`). |

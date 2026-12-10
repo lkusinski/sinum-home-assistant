@@ -2,6 +2,16 @@
 
 All notable changes to this project will be documented in this file.
 
+## 1.30.0 — 2026-12-10
+
+- Firmware update entities now expose the real install action for SBUS, SLink
+  and system modules via the local API. WTP keeps a clear app-only error
+  because the local API has no WTP update endpoint.
+- Added `docs/DIAGNOSTICS-AUDIT.md`: signal/battery/software-version coverage
+  and update availability audit on the lab.
+- Update install validated against a mock hub (payload + `in_progress`).
+- 44 tests; CI green.
+
 ## 1.29.0 — 2026-12-10
 
 - Add Modbus car-charger controls: current limit (A), charge time left and

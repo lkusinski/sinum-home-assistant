@@ -4,12 +4,13 @@ from __future__ import annotations
 
 from typing import Any
 
-from homeassistant.components.update import UpdateEntity
+from homeassistant.components.update import UpdateEntity, UpdateEntityFeature
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
+from .api import SinumHomeAssistantError
 from .coordinator import SinumHomeAssistantCoordinator
 from .entity import (
     SinumDeviceEntity,
@@ -71,6 +72,12 @@ class SinumFirmwareUpdate(SinumDeviceEntity, UpdateEntity):
         return details if isinstance(details, dict) else {}
 
     @property
+    def supported_features(self) -> UpdateEntityFeature:
+        if self._store in ("parents:sbus", "parents:slink", "system_modules"):
+            return UpdateEntityFeature.INSTALL
+        return UpdateEntityFeature(0)
+
+    @property
     def installed_version(self) -> str | None:
         version = self._device().get("version")
         if version:
@@ -113,9 +120,34 @@ class SinumFirmwareUpdate(SinumDeviceEntity, UpdateEntity):
     async def async_install(
         self, version: str | None, backup: bool, **kwargs: Any
     ) -> None:
-        raise HomeAssistantError(
-            "Firmware updates must be started in the Sinum app"
-        )
+        if self._store == "parents:sbus":
+            endpoint = "parent-devices/update/sbus"
+            device_class = "sbus_parent_device"
+        elif self._store == "parents:slink":
+            endpoint = "parent-devices/update/slink"
+            device_class = "slink_parent_device"
+        elif self._store == "system_modules":
+            endpoint = "parent-devices/update/system-module"
+            device_class = "system_module_parent_device"
+        else:
+            raise HomeAssistantError(
+                "Firmware update for this device is available only in the "
+                "Sinum app; the local API has no update endpoint for WTP"
+            )
+        try:
+            await self.coordinator.client.async_post(
+                endpoint,
+                {
+                    "devices": [
+                        {"id": self._device_id, "class": device_class}
+                    ]
+                },
+            )
+        except SinumHomeAssistantError as err:
+            raise HomeAssistantError(
+                f"Cannot start firmware update: {err}"
+            ) from err
+        await self.coordinator.async_request_refresh()
 
 
 async def async_setup_entry(
