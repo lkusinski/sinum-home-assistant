@@ -96,7 +96,7 @@ class SinumRadiatorNumber(SinumDeviceEntity, NumberEntity):
             raise HomeAssistantError(
                 f"Cannot set radiator opening: {err}"
             ) from err
-        await self.coordinator.async_request_refresh()
+        await self.coordinator.async_refresh()
 
 
 class SinumAnalogOutputNumber(SinumDeviceEntity, NumberEntity):
@@ -155,7 +155,66 @@ class SinumAnalogOutputNumber(SinumDeviceEntity, NumberEntity):
             raise HomeAssistantError(
                 f"Cannot set analog output: {err}"
             ) from err
-        await self.coordinator.async_request_refresh()
+        await self.coordinator.async_refresh()
+
+
+class SinumModbusNumber(SinumDeviceEntity, NumberEntity):
+    """Writable numeric value on a Modbus device."""
+
+    _attr_mode = NumberMode.BOX
+
+    def __init__(
+        self,
+        coordinator: SinumHomeAssistantCoordinator,
+        device_info: Any,
+        unique_key: str,
+        device_id: int,
+        *,
+        name: str,
+        field: str,
+        command: str,
+        scale: float,
+        minimum: float,
+        maximum: float,
+        step: float,
+        unit: str,
+        icon: str,
+    ) -> None:
+        super().__init__(
+            coordinator, device_info, unique_key, device_id, "modbus"
+        )
+        self._attr_name = name
+        self._field = field
+        self._command = command
+        self._scale = scale
+        self._attr_native_min_value = minimum
+        self._attr_native_max_value = maximum
+        self._attr_native_step = step
+        self._attr_native_unit_of_measurement = unit
+        self._attr_icon = icon
+
+    @property
+    def native_value(self) -> float | None:
+        raw = self._device().get(self._field)
+        return round(float(raw) / self._scale, 3) if isinstance(
+            raw, (int, float)
+        ) else None
+
+    async def async_set_native_value(self, value: float) -> None:
+        target = max(
+            self.native_min_value, min(self.native_max_value, float(value))
+        )
+        raw = int(round(target * self._scale))
+        try:
+            await self.coordinator.client.async_post(
+                f"devices/modbus/{self._device_id}/command/{self._command}",
+                {self._command: raw},
+            )
+        except SinumHomeAssistantError as err:
+            raise HomeAssistantError(
+                f"Cannot set Modbus value: {err}"
+            ) from err
+        await self.coordinator.async_refresh()
 
 
 async def async_setup_entry(
@@ -209,5 +268,50 @@ async def async_setup_entry(
                 "custom_device_module",
             )
         )
+
+    modbus_numbers = (
+        ("current_limit", "set_current_limit", 1000.0, 0.0, 32.0, 0.1,
+         "A", "mdi:current-ac", "Limit prądu"),
+        ("charge_time_left", "set_charge_time_left", 1.0, 0.0, 15.0, 1.0,
+         "h", "mdi:timer-outline", "Czas ładowania"),
+        ("postpone_time", "set_postpone_time", 1.0, 0.0, 15.0, 1.0,
+         "h", "mdi:timer-pause-outline", "Opóźnienie ładowania"),
+    )
+    for device_id, device in data.device_groups.get("modbus", {}).items():
+        if device.get("type") != "car_charger":
+            continue
+        info = generic_device_info(
+            entry.entry_id, "modbus", device, data
+        )
+        for (
+            field,
+            command,
+            scale,
+            minimum,
+            maximum,
+            step,
+            unit,
+            icon,
+            name,
+        ) in modbus_numbers:
+            if device.get(field) is None:
+                continue
+            entities.append(
+                SinumModbusNumber(
+                    coordinator,
+                    info,
+                    f"modbus_{device_id}_{field}",
+                    device_id,
+                    name=name,
+                    field=field,
+                    command=command,
+                    scale=scale,
+                    minimum=minimum,
+                    maximum=maximum,
+                    step=step,
+                    unit=unit,
+                    icon=icon,
+                )
+            )
 
     async_add_entities(entities)

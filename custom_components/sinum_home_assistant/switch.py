@@ -91,7 +91,7 @@ class SinumRelaySwitch(SinumDeviceEntity, SwitchEntity):
                 )
         except SinumHomeAssistantError as err:
             raise HomeAssistantError(f"Cannot set relay state: {err}") from err
-        await self.coordinator.async_request_refresh()
+        await self.coordinator.async_refresh()
 
 
 class SinumAutomationSwitch(SinumHomeAssistantEntity, SwitchEntity):
@@ -164,7 +164,7 @@ class SinumAutomationSwitch(SinumHomeAssistantEntity, SwitchEntity):
             raise HomeAssistantError(
                 f"Cannot change Sinum automation: {err}"
             ) from err
-        await self.coordinator.async_request_refresh()
+        await self.coordinator.async_refresh()
 
 
 class SinumRelayIntegratorSwitch(SinumDeviceEntity, SwitchEntity):
@@ -217,7 +217,59 @@ class SinumRelayIntegratorSwitch(SinumDeviceEntity, SwitchEntity):
             raise HomeAssistantError(
                 f"Cannot control Sinum relay integrator: {err}"
             ) from err
-        await self.coordinator.async_request_refresh()
+        await self.coordinator.async_refresh()
+
+
+class SinumModbusChargerSwitch(SinumDeviceEntity, SwitchEntity):
+    """Start/stop a Modbus car charger."""
+
+    _attr_name = "Ładowanie"
+    _attr_icon = "mdi:ev-station"
+
+    def __init__(
+        self,
+        coordinator: SinumHomeAssistantCoordinator,
+        device_info: Any,
+        unique_key: str,
+        device_id: int,
+    ) -> None:
+        super().__init__(
+            coordinator, device_info, unique_key, device_id, "modbus"
+        )
+
+    @property
+    def is_on(self) -> bool:
+        return self._device().get("state") == "charging"
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        attrs = dict(super().extra_state_attributes)
+        device = self._device()
+        attrs.update(
+            {
+                "charger_state": device.get("state"),
+                "charger_error": device.get("error"),
+                "charge_time": device.get("charge_time"),
+            }
+        )
+        return attrs
+
+    async def async_turn_on(self, **kwargs: Any) -> None:
+        await self._async_command("start_charge")
+
+    async def async_turn_off(self, **kwargs: Any) -> None:
+        await self._async_command("stop_charge")
+
+    async def _async_command(self, command: str) -> None:
+        try:
+            await self.coordinator.client.async_post(
+                f"devices/modbus/{self._device_id}/command/{command}", {}
+            )
+        except SinumHomeAssistantError as err:
+            raise HomeAssistantError(
+                f"Cannot control car charger: {err}"
+            ) from err
+        await self.coordinator.async_refresh()
 
 
 async def async_setup_entry(
@@ -280,6 +332,20 @@ async def async_setup_entry(
         entities.append(
             SinumAutomationSwitch(
                 coordinator, automation_info, automation_id
+            )
+        )
+
+    for device_id, device in data.device_groups.get("modbus", {}).items():
+        if device.get("type") != "car_charger":
+            continue
+        entities.append(
+            SinumModbusChargerSwitch(
+                coordinator,
+                generic_device_info(
+                    entry.entry_id, "modbus", device, data
+                ),
+                f"modbus_{device_id}_charger",
+                device_id,
             )
         )
 

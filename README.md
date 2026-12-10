@@ -107,6 +107,7 @@ Poniższa macierz przedstawia rzeczywisty, rzetelny stan wdrożenia — bez kolo
 | **Fan coil (`fan`)** | 🧪 Mock LAB | Wirtualny `fan_coil` SBus | Stan/bieg, turn_on/off, boost; test end-to-end na mocku (brak fizycznego fan coila). |
 | **LoRa (`sensor`/`binary_sensor`/`switch`)** | 🧪 Mock LAB | Wirtualne urządzenia LoRa | Temperatura, wilgotność, kontaktron, zalanie, dym, wejście i przekaźnik; test na mocku 7 urządzeń. |
 | **Modbus — odczyt** | 🧪 Mock LAB | Wirtualne urządzenia Modbus | Temperatura, liczniki energii, falownik, bateria, ładowarka (energia/limit prądu); test na mocku. |
+| **Modbus — ładowarka** | 🧪 Mock LAB | Wirtualna ładowarka | Limit prądu, czas ładowania/opóźnienia, start/stop; test usług na mocku. |
 | **Most pompy ciepła (heat_pump)** | ✅ LAB Bench | Moduł heat_pump + zdalny climate | `enabled` i temperatura zadana w obie strony; test na module LAB. |
 | **Status prac serwisowych Sinum** | ✅ LAB Bench | Chmura Sinum | `binary_sensor` `Prace serwisowe` z `serviceStatus`, `from`, `to`, `message`. |
 | **Wszystkie 11 kontrolek UI Sinum** | 🧪 LAB Bench | Wirtualna centrala / LAB | `text`, `switcher`, `progress_bar`, `slider`, `button`, `combo_box`, `device_selector`, `schedule_selector`, `time_picker`, `date_picker`, `color_picker`. |

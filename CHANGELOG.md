@@ -2,6 +2,14 @@
 
 All notable changes to this project will be documented in this file.
 
+## 1.29.0 — 2026-12-10
+
+- Add Modbus car-charger controls: current limit (A), charge time left and
+  postpone time (hours), and start/stop charging.
+- Immediate coordinator refresh after Modbus commands.
+- Validated against an isolated mock hub; real lab remained at 0 unavailable.
+- 44 tests; CI green.
+
 ## 1.28.0 — 2026-12-10
 
 - Add read-only Modbus coverage: temperature sensors, energy meters, inverters,

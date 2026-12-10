@@ -8,6 +8,8 @@ planned refactor. No credentials belong in this file.
 
 ## Current state (2026-12-10)
 
+- Released **1.29.0**: Modbus car-charger controls (current limit, charge
+  time, postpone time, start/stop).
 - Released **1.28.0**: read-only Modbus sensors for temperature, energy
   meters, inverters, batteries and car chargers (mock-tested).
 - Released **1.27.1**: after a transport switch the bridge reconciles
@@ -54,7 +56,7 @@ planned refactor. No credentials belong in this file.
 ### Home Assistant integration
 
 - Domain: `sinum_home_assistant`
-- Manifest version: `1.28.0`
+- Manifest version: `1.29.0`
 - Source: `custom_components/sinum_home_assistant/`
 - Direction: **Sinum → Home Assistant** with **local** (default/recommended;
   REST + WebSocket, host + token, Ethernet or Wi-Fi), **cloud** (fallback;
