@@ -19,6 +19,7 @@ from .coordinator import SinumHomeAssistantCoordinator
 from .entity import (
     SinumDeviceEntity,
     generic_device_info,
+    virtual_device_info,
     wtp_device_info,
 )
 
@@ -147,6 +148,97 @@ class SinumBlindCover(SinumDeviceEntity, CoverEntity):
         await self.coordinator.async_request_refresh()
 
 
+class SinumGateCover(SinumDeviceEntity, CoverEntity):
+    """Sinum virtual gate exposed as a Home Assistant cover."""
+
+    _attr_name = None
+    _attr_device_class = CoverDeviceClass.GATE
+    _attr_supported_features = (
+        CoverEntityFeature.OPEN
+        | CoverEntityFeature.CLOSE
+        | CoverEntityFeature.STOP
+    )
+
+    def __init__(
+        self,
+        coordinator: SinumHomeAssistantCoordinator,
+        device_info: Any,
+        unique_key: str,
+        device_id: int,
+    ) -> None:
+        super().__init__(
+            coordinator, device_info, unique_key, device_id, "virtual"
+        )
+
+    @property
+    def _gate_state(self) -> str:
+        return str(self._device().get("state") or "no_move")
+
+    @property
+    def _has_close_sensor(self) -> bool:
+        associations = self._device().get("associations") or {}
+        sensor = associations.get("close_status_sensor") or {}
+        return bool(sensor.get("id"))
+
+    @property
+    def is_closed(self) -> bool | None:
+        state = self._gate_state
+        if state == "closed":
+            return True
+        if state in ("open", "opening"):
+            return False
+        return None
+
+    @property
+    def is_opening(self) -> bool:
+        return self._gate_state == "opening"
+
+    @property
+    def is_closing(self) -> bool:
+        return self._gate_state == "closing"
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        attrs = dict(super().extra_state_attributes)
+        device = self._device()
+        attrs.update(
+            {
+                "gate_state": device.get("state"),
+                "stopped_state": device.get("stopped_state"),
+                "partial_movement": device.get("partial_movement"),
+                "operating_logic": device.get("operating_logic"),
+                "full_move_duration": device.get("full_move_duration"),
+                "partial_move_duration": device.get("partial_move_duration"),
+                "associations": device.get("associations"),
+            }
+        )
+        return attrs
+
+    async def async_open_cover(self, **kwargs: Any) -> None:
+        await self._async_command(
+            "full_open" if self._has_close_sensor else "full_move"
+        )
+
+    async def async_close_cover(self, **kwargs: Any) -> None:
+        await self._async_command(
+            "close" if self._has_close_sensor else "full_move"
+        )
+
+    async def async_stop_cover(self, **kwargs: Any) -> None:
+        await self._async_command("stop")
+
+    async def _async_command(self, command: str) -> None:
+        try:
+            await self.coordinator.client.async_post(
+                f"devices/virtual/{self._device_id}/command/{command}", {}
+            )
+        except SinumHomeAssistantError as err:
+            raise HomeAssistantError(
+                f"Cannot control Sinum gate: {err}"
+            ) from err
+        await self.coordinator.async_request_refresh()
+
+
 async def async_setup_entry(
     hass: HomeAssistant,
     entry: ConfigEntry,
@@ -191,5 +283,17 @@ async def async_setup_entry(
                     in (device.get("labels") or []),
                 )
             )
+
+    for device_id, device in data.virtual.items():
+        if device.get("type") != "gate":
+            continue
+        entities.append(
+            SinumGateCover(
+                coordinator,
+                virtual_device_info(entry.entry_id, device, data),
+                f"virtual_{device_id}_cover",
+                device_id,
+            )
+        )
 
     async_add_entities(entities)

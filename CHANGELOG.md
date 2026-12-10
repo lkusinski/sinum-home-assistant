@@ -2,6 +2,17 @@
 
 All notable changes to this project will be documented in this file.
 
+## 1.17.0 — 2026-12-09
+
+- Expose Sinum **virtual gates** (`garage_gate`, `sliding_gate`, `swing_gate`)
+  as Home Assistant `cover` entities with open/close/stop. Commands use
+  `full_open`/`close` when a close-status sensor is associated, otherwise
+  `full_move`; state maps to open/opening/closed/closing/no_move/moving.
+- Attributes include stopped state, partial movement, operating logic and move
+  durations.
+- Verified on a temporary virtual gate associated with a spare relay and a
+  two-state input; cleanup after deleting the gate.
+
 ## 1.16.0 — 2026-12-09
 
 - Add **radiator actuator** support: a `number` entity for the writable
