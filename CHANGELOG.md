@@ -2,6 +2,13 @@
 
 All notable changes to this project will be documented in this file.
 
+## 1.28.0 — 2026-12-10
+
+- Add read-only Modbus coverage: temperature sensors, energy meters, inverters,
+  batteries and car-charger energy/current-limit sensors.
+- Validated against an isolated mock hub; real lab remained at 0 unavailable.
+- 44 tests; CI green.
+
 ## 1.27.1 — 2026-12-10
 
 - After a transport switch, the bridge now reconciles controllable mapped

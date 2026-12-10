@@ -332,6 +332,58 @@ def _weather_feels_like(weather: dict[str, Any]) -> float | None:
     return _scale(_weather_current(weather, "feels_like"))
 
 
+MODBUS_SENSOR_SPECS: dict[str, list[tuple]] = {
+    "temperature_sensor": [
+        ("temperature", TEMPERATURE, SensorDeviceClass.TEMPERATURE,
+         UnitOfTemperature.CELSIUS, TEMP_SCALE, 1,
+         SensorStateClass.MEASUREMENT),
+    ],
+    "energy_meter": [
+        ("energy_consumed_total", "Energia pobrana",
+         SensorDeviceClass.ENERGY, UnitOfEnergy.KILO_WATT_HOUR, 0.001, 3,
+         SensorStateClass.TOTAL_INCREASING),
+        ("energy_fed_total", "Energia oddana", SensorDeviceClass.ENERGY,
+         UnitOfEnergy.KILO_WATT_HOUR, 0.001, 3,
+         SensorStateClass.TOTAL_INCREASING),
+        ("energy_consumed_today", "Energia pobrana dziś",
+         SensorDeviceClass.ENERGY, UnitOfEnergy.KILO_WATT_HOUR, 0.001, 3,
+         SensorStateClass.TOTAL_INCREASING),
+        ("energy_fed_today", "Energia oddana dziś",
+         SensorDeviceClass.ENERGY, UnitOfEnergy.KILO_WATT_HOUR, 0.001, 3,
+         SensorStateClass.TOTAL_INCREASING),
+    ],
+    "inverter": [
+        ("energy_produced_total", "Energia PV łącznie",
+         SensorDeviceClass.ENERGY, UnitOfEnergy.KILO_WATT_HOUR, 0.001, 3,
+         SensorStateClass.TOTAL_INCREASING),
+        ("energy_produced_today", "Energia PV dziś",
+         SensorDeviceClass.ENERGY, UnitOfEnergy.KILO_WATT_HOUR, 0.001, 3,
+         SensorStateClass.TOTAL_INCREASING),
+    ],
+    "battery": [
+        ("soc", BATTERY, SensorDeviceClass.BATTERY, PERCENTAGE, 1, 0,
+         SensorStateClass.MEASUREMENT),
+        ("energy_charged_total", "Energia ładowania",
+         SensorDeviceClass.ENERGY, UnitOfEnergy.KILO_WATT_HOUR, 0.001, 3,
+         SensorStateClass.TOTAL_INCREASING),
+        ("energy_discharged_total", "Energia rozładowania",
+         SensorDeviceClass.ENERGY, UnitOfEnergy.KILO_WATT_HOUR, 0.001, 3,
+         SensorStateClass.TOTAL_INCREASING),
+    ],
+    "car_charger": [
+        ("energy_charged_total", "Energia ładowania",
+         SensorDeviceClass.ENERGY, UnitOfEnergy.KILO_WATT_HOUR, 0.001, 3,
+         SensorStateClass.TOTAL_INCREASING),
+        ("energy_charged_today", "Energia ładowania dziś",
+         SensorDeviceClass.ENERGY, UnitOfEnergy.KILO_WATT_HOUR, 0.001, 3,
+         SensorStateClass.TOTAL_INCREASING),
+        ("current_limit", "Limit prądu", SensorDeviceClass.CURRENT,
+         UnitOfElectricCurrent.AMPERE, 0.001, 2,
+         SensorStateClass.MEASUREMENT),
+    ],
+}
+
+
 MODULE_SENSOR_SPECS: dict[str, list[tuple]] = {
     "temperature_sensor": [
         ("temperature", TEMPERATURE, SensorDeviceClass.TEMPERATURE,
@@ -976,6 +1028,8 @@ async def async_setup_entry(
                 sensor_specs = {**WTP_SENSOR_SPECS, **MODULE_SENSOR_SPECS}
             elif group == "lora":
                 sensor_specs = {**WTP_SENSOR_SPECS, **LORA_SENSOR_SPECS}
+            elif group == "modbus":
+                sensor_specs = {**WTP_SENSOR_SPECS, **MODBUS_SENSOR_SPECS}
             else:
                 sensor_specs = WTP_SENSOR_SPECS
             for key, name, device_class, unit, factor, precision, state_class in (
