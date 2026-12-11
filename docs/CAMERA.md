@@ -109,3 +109,19 @@ entities (base64 snapshot + RTSP `stream_source`).
   camera on a lab hub (substream works; main HEVC snapshot fails).
 - Cloud remains limited to ONVIF/P6S paths; local REST is the practical route
   for a normal RTSP camera.
+
+## Re-test — 2026-12-11 (source unavailable)
+
+The Sinum video parent still reports `online`, but the upstream source was
+unavailable during the final lab smoke test:
+
+| Check | Result |
+|---|---|
+| HA `camera.kamera_230_prod` snapshot | **HTTP 500** |
+| `GET /api/v1/devices/video/1/snapshot` | HTTP 200 but only 55 B (error payload) |
+| `ffprobe rtsp://192.168.1.104:8554/kamera_230_sub` | **RTSP 404 Not Found** |
+
+This is an upstream Frigate/camera path issue, not a regression in the Sinum
+integration. Cameras that were working earlier can be restored by fixing the
+Frigate substream path/availability; the integration's camera mapping remains
+snapshot + RTSP stream.

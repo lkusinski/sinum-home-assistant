@@ -33,7 +33,7 @@ Examples:
 - room temperature and humidity;
 - battery level;
 - signal strength;
-- firmware version;
+- firmware version (`sw_version` on the device, `installed_version` in `update`);
 - IP address, network name, channel and latency;
 - hub uptime and API version;
 - system-module diagnostics.
@@ -70,12 +70,16 @@ direct relay commands for those outputs.
 
 ## Update
 
-Firmware update entities are created for the hub, parent controllers, extenders,
-transceivers and supported devices. The update entity shows the installed and
-latest version reported by the cloud.
+Firmware update entities are created for parent controllers, system modules and
+supported buses. The entity shows installed/latest version and progress.
 
-> Firmware installation is performed in the Sinum app. Home Assistant reports
-> available versions and progress, but does not start the update itself.
+- **SBUS, SLink and system modules**: Home Assistant can start the update via
+  the local API (`parent-devices/update/...`).
+- **WTP**: local API has no update endpoint; start the update in the Sinum app.
+- Firmware installation is a hardware operation — verify the target before
+  pressing Install.
+
+See [DIAGNOSTICS-AUDIT](DIAGNOSTICS-AUDIT.md).
 
 ## Additional WTP devices
 
@@ -96,10 +100,15 @@ device types remain read-only diagnostics until they can be validated.
 
 ## Other buses
 
-SBus, SLink, LoRa, Modbus, alarm system, custom device modules, video, SMesh and
-TECH devices are represented as generic devices. When present they receive
-connectivity, problem, firmware and common diagnostic entities, plus the same
-sensor/binary mapping by device type where available.
+- **Alarm**: Satel alarm zones as `alarm_control_panel` (arm/disarm with PIN).
+- **Fan coil**: SBus/WTP as `fan`; SBus supports on/off/boost, WTP is read-only.
+- **LoRa**: temperature/humidity/opening/flood/smoke/two-state/relay, battery
+  and signal diagnostics.
+- **Modbus**: read-only temperature/energy/PV/battery/charger sensors; car
+  charger current limit, charge/postpone time and start/stop controls.
+- **SLink/TECH**: generic devices when present; full coverage requires hardware.
+- **Custom modules/video**: supported by their dedicated platforms where the
+  API provides a verified command path.
 
 ## Schedules
 

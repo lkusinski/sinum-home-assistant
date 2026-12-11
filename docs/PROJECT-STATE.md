@@ -1,6 +1,6 @@
 # Project state and refactor plan
 
-Last updated: 2026-12-10 01:44 CET (Europe/Warsaw)
+Last updated: 2026-12-11 01:30 CET (Europe/Warsaw)
 
 This document is the hand-off snapshot for the current work. It separates the
 Home Assistant integration from the experimental Z2M/HA bridge and records the
@@ -32,25 +32,26 @@ planned refactor. No credentials belong in this file.
   flows remain). Cloud is a fallback for remote hubs. 41 tests.
 - Released **1.22.1**; 50+ releases total, Polish release notes first plus an
   English section.
-- Lab VM127: integration **1.23.0**, **141 entities / 50 devices**, bridge
-  health `ok`, **7 mappings**, camera `camera.kamera_230_prod` (HLS + snapshot
-  from substream), `sensor.sinum_lab_temperature` 21.0. The lab central now
-  runs **WiFi-only** (`Wimex sc`, static 192.168.1.241/24, Ethernet
-  disconnected); WiFi-only smoke: 0 unavailable, bridge/camera/reload OK,
-  local WebSocket push <1 s.
-- **1.22.0** added bridge mapping lifecycle: mappings are pruned when the
-  selection label (`sinumbridge`, legacy `sinum`) is removed from the entity
-  or its device; bridge-owned Sinum virtual devices (`integration_uid:
-  z2m-bridge`) are deleted. Lab test: `switch.ac` 7→6→7 mappings, old
-  `HA · AC` id 10 removed, new id 28.
-- Brand assets fixed: `logo.png` 512×256, `logo@2x.png` 1024×512; hassfest
-  brand annotation gone.
-- **1.22.1** adds manifest `categories` and sorted keys; HACS categories note
-  gone. CI (lint, tests, hassfest, HACS) green; 38 tests.
-- Remaining paths are hardware/physical: pair the radiator actuator, alarm
-  (Satel), fan coil, OCPP (FW 1.26), LoRa/Modbus/SLink/TECH, WebRTC/NVR/
-  intercom, FZ-02 blind without a motor. Main HEVC snapshot still 500;
-  substream works.
+- Lab VM127: integration **1.30.0**, **150 entities / 52 devices**, bridge
+  health `ok`, **7 mappings**, **0 unavailable**, auto-local transport. The lab
+  central runs **WiFi-only** (`Wimex sc`, static 192.168.1.241/24, Ethernet
+  disconnected) and is also registered in Sinum Cloud as `Walizka 2 (LAB)`.
+- **Radiator actuator G-X** paired (id 26, parent 10): number/sensors/button,
+  tested 40/20/1% and calibration; battery monitored.
+- **Local bridge** consumes `/api/v1/ws` for Sinum→HA relay/light/blind/pumps;
+  cloud bridge uses STOMP/SockJS. Mapping lifecycle prunes labels and removes
+  bridge-owned virtual devices.
+- **Auto failover** local→cloud→local tested with live IP change, HA restart
+  with local down, central reboot and recovery; bridge/stream restart and
+  state reconcile are implemented.
+- **Hardware diagnostics** audited: WTP signal 26/26, battery where reported;
+  software versions and update availability exposed. SBUS/SLink/system-module
+  update install is supported; WTP update remains app-only (not executed on the
+  real SBUS panel).
+- Camera in the lab is currently limited by the source: RTSP substream returns
+  404 and HA snapshot 500 (Frigate/source issue, not integration).
+- Remaining lab-dependent test: physical WTP/SBUS button press. Hardware not
+  present for Satel alarm, fan coil, OCPP, LoRa/Modbus/SLink/TECH, WebRTC/NVR.
 
 
 ## Components
