@@ -132,3 +132,17 @@ integration. At 12:30 CET the source recovered:
 
 The central uses the sub-stream; the main HEVC 2560×1920 can still fail snapshot
 with 500.
+
+### Verification 2026-12-11 — local + cloud + HA
+
+The camera was moved to the lab `TEST` room (`room_id=4`) and verified:
+
+| Path | Result |
+|---|---|
+| Central snapshot (`/devices/video/1/snapshot`) | HTTP 200, ~78 KB JSON/base64 |
+| Sinum Cloud snapshot (`/proxy/devices/video/1/snapshot`) | HTTP 200, ~78.5 KB JSON/base64 |
+| HA `camera.kamera_230_prod` proxy | HTTP 200 JPEG 640×360, ~58 KB |
+| Direct Joolink RTSP `192.168.1.230:554/live/ch00_1` | HEVC 640×360 |
+
+The central currently uses Frigate (`192.168.1.104:8554/kamera_230_sub`); direct
+Joolink RTSP is also available if the Frigate hop is removed.
