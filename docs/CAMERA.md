@@ -121,7 +121,14 @@ unavailable during the final lab smoke test:
 | `GET /api/v1/devices/video/1/snapshot` | HTTP 200 but only 55 B (error payload) |
 | `ffprobe rtsp://192.168.1.104:8554/kamera_230_sub` | **RTSP 404 Not Found** |
 
-This is an upstream Frigate/camera path issue, not a regression in the Sinum
-integration. Cameras that were working earlier can be restored by fixing the
-Frigate substream path/availability; the integration's camera mapping remains
-snapshot + RTSP stream.
+This was an upstream Frigate/camera path issue, not a regression in the Sinum
+integration. At 12:30 CET the source recovered:
+
+| Check | Result |
+|---|---|
+| RTSP `kamera_230_sub` | HEVC 640×360, reachable |
+| Central `/devices/video/1/snapshot` | HTTP 200, ~76 KB JPEG |
+| HA `camera.kamera_230_prod` snapshot | HTTP 200, ~58 KB JPEG |
+
+The central uses the sub-stream; the main HEVC 2560×1920 can still fail snapshot
+with 500.

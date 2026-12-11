@@ -61,7 +61,7 @@ Integracja mapuje pokoje Sinum 1:1 na obszary HA, tworzy natywne encje klimatu, 
 | Transport | auto-local sprawdzony na żywym przełączeniu IP i restarcie HA/centrali |
 | Fizyczny sprzęt | siłownik G-X sparowany; testy 40/20/1% i kalibracja |
 | Mock | alarm/fan, LoRa, Modbus, update install — bez fizycznego sprzętu |
-| Kamera | źródło RTSP w labie aktualnie 404; snapshot HA 500 — problem źródła, nie integracji |
+| Kamera | działa po odzyskaniu źródła Frigate: sub-stream 640×360, snapshot HA 200; główny HEVC może dawać 500 |
 
 Szczegóły: [PROJECT-STATE](docs/PROJECT-STATE.md), [DIAGNOSTICS-AUDIT](docs/DIAGNOSTICS-AUDIT.md), [CHANGELOG](CHANGELOG.md).
 
@@ -168,7 +168,7 @@ Obsługiwane: światła RGB/Kelvin, rolety, kontaktrony, bramy impulsowe, czujni
 ## Znane ograniczenia
 
 - **Aktualizacje WTP** — tylko aplikacja Sinum; HA pokazuje wersję, ale nie instaluje.
-- **Kamera** — w labie źródło RTSP `/kamera_230_sub` zwraca 404, a snapshot HA 500; to problem Frigate/źródła. Główny HEVC 2560×1920 również nie dawał snapshotu.
+- **Kamera** — w labie działa sub-stream 640×360 (snapshot HA 200). Główny HEVC 2560×1920 może dawać snapshot 500; używaj sub-streamu. Źródło Frigate bywa chwilowo niedostępne.
 - **Roleta FZ-02** — brak silnika w walizce; target/pozycja działają, `current_position` pozostaje 0.
 - **Alarm, fan coil, OCPP, LoRa/Modbus/SLink/TECH fizycznie** — brak sprzętu; alarm/fan/LoRa/Modbus testowane na mockach.
 - **Modbus** — odczyt + sterowanie ładowarką; pełne sterowanie falownikiem/baterią/heat pump wymaga sprzętu.
