@@ -49,9 +49,9 @@ planned refactor. No credentials belong in this file.
   update install is supported; WTP update remains app-only (not executed on the
   real SBUS panel).
 - Camera in the lab recovered after a transient Frigate source outage:
-  `/kamera_230_sub` is HEVC 640×360, central snapshot 200/~76 KB and HA snapshot
-  200. The main HEVC 2560×1920 may still return 500; the central uses the
-  substream.
+  the central now connects **directly to Joolink** at `192.168.1.230:554`,
+  path `/live/ch00_1` (HEVC 640×360). Central, cloud and HA snapshots return
+  200. The main HEVC 2560×1920 may still return 500; the sub-stream is used.
 - Remaining lab-dependent test: physical WTP/SBUS button press. Hardware not
   present for Satel alarm, fan coil, OCPP, LoRa/Modbus/SLink/TECH, WebRTC/NVR.
 

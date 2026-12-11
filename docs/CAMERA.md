@@ -146,3 +146,21 @@ The camera was moved to the lab `TEST` room (`room_id=4`) and verified:
 
 The central currently uses Frigate (`192.168.1.104:8554/kamera_230_sub`); direct
 Joolink RTSP is also available if the Frigate hop is removed.
+
+
+### Direct Joolink configuration — 2026-12-11
+
+The lab hub was switched from Frigate to the camera directly:
+
+| Field | Value |
+|---|---|
+| Manufacturer/model | Jooan/Joolink JA-Q7GS |
+| Address | `192.168.1.230` |
+| RTSP port | `554` |
+| Sub-stream path | `/live/ch00_1` (HEVC 640×360) |
+| Main-stream path | `/live/ch00_0` (HEVC 2560×1920) |
+| Login/password | `admin` / empty |
+
+Verified after the switch: central snapshot 200 (JSON/base64 640×360), Sinum
+Cloud snapshot 200, HA `camera.kamera_230_prod` 200 JPEG 640×360. Frigate is no
+longer in the camera chain for Sinum (HA's Generic Camera can still use Frigate).
